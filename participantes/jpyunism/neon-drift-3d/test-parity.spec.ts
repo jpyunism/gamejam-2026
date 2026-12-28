@@ -404,4 +404,53 @@ test("el record de Oleada se persiste al morir", async ({ page }) => {
   expect(record?.bestWave ?? 0).toBeGreaterThanOrEqual(9);
   expect(record?.runsPlayed ?? 0).toBeGreaterThanOrEqual(1);
 });
+test("el puntero del mouse se esconde en el Run y vuelve en el Menu", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => window.__NEON_DRIFT_READY__ === true, null, { timeout: 30000 });
+
+  // En el Menu hay cosas que clickear, asi que el puntero tiene que estar.
+  const inMenu = await page.evaluate(() => {
+    const canvas = document.querySelector("#app canvas");
+    return canvas === null ? "sin canvas" : getComputedStyle(canvas).cursor;
+  });
+  expect(inMenu).not.toBe("none");
+
+  await page.evaluate(() => window.__NEON_DRIFT_DEBUG__?.start());
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const canvas = document.querySelector("#app canvas");
+        return canvas === null ? "sin canvas" : getComputedStyle(canvas).cursor;
+      }),
+    )
+    .toBe("none");
+});
+
+test("la musica se enciende, apaga y regula aparte, y persiste", async ({ page }) => {
+  await startRun(page);
+  await page.keyboard.press("Escape");
+  await page.click("#pause-settings");
+
+  // Arranca prendida, y su interruptor es independiente del silencio general.
+  await expect(page.locator("#settings-music")).toHaveText("On");
+  await page.click("#settings-music");
+  await expect(page.locator("#settings-music")).toHaveText("Off");
+
+  const generalBefore = await page.locator("#settings-volume").inputValue();
+  await page.locator("#settings-music-volume").evaluate((node) => {
+    const input = node as HTMLInputElement;
+    input.value = "0.35";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.locator("#settings-music-volume")).toHaveValue("0.35");
+
+  const prefs = await page.evaluate(() => {
+    const raw = localStorage.getItem("neon-drift-3d:audio");
+    return raw === null ? null : (JSON.parse(raw) as { volume?: number; musicVolume?: number; musicEnabled?: boolean });
+  });
+  expect(prefs?.musicEnabled).toBe(false);
+  expect(prefs?.musicVolume ?? 0).toBeCloseTo(0.35, 5);
+  // El volumen general no se movio: son dos controles distintos.
+  expect(String(prefs?.volume)).toBe(generalBefore);
+});
 

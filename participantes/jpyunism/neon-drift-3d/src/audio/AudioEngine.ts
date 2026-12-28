@@ -1,10 +1,27 @@
 import { AUDIO } from "../core/Constants";
 import type { AudioController } from "../ui/SettingsOverlay";
 
+/** Nivel de volumen en pasos de 0,05, como el slider. */
+function clampLevel(value: number): number {
+  return Math.min(1, Math.max(0, Math.round(value * 20) / 20));
+}
+
+/** Estado de fabrica: mitad de volumen general, sin silencio y con musica al nivel base. */
+function defaultPrefs(): AudioPrefs {
+  return { volume: 0.5, muted: false, musicVolume: DEFAULT_MUSIC_VOLUME, musicEnabled: true };
+}
+
 interface AudioPrefs {
   volume: number;
   muted: boolean;
+  /** Volumen de la musica, relativo al nivel base que fija AUDIO. */
+  musicVolume: number;
+  /** La musica se puede apagar sin tocar los efectos. */
+  musicEnabled: boolean;
 }
+
+/** Volumen de musica de fabrica: el nivel base del motor, sin recortar. */
+const DEFAULT_MUSIC_VOLUME = 1;
 
 /**
  * Musica del juego original mas efectos sintetizados con WebAudio.
@@ -19,6 +36,8 @@ export class AudioEngine implements AudioController {
   private trackIndex = 0;
   private volumeLevel: number;
   private mutedFlag: boolean;
+  private musicVolumeLevel: number;
+  private musicEnabledFlag: boolean;
   /** Ultimo tema pedido: se arranca recien cuando el navegador deja sonar. */
   private desiredTrack: string | null = null;
   private lastDamageAt = 0;
@@ -29,6 +48,8 @@ export class AudioEngine implements AudioController {
     const prefs = this.readPrefs();
     this.volumeLevel = prefs.volume;
     this.mutedFlag = prefs.muted;
+    this.musicVolumeLevel = prefs.musicVolume;
+    this.musicEnabledFlag = prefs.musicEnabled;
   }
 
   get volume(): number {
@@ -36,9 +57,46 @@ export class AudioEngine implements AudioController {
   }
 
   setVolume(value: number): void {
-    this.volumeLevel = Math.min(1, Math.max(0, Math.round(value * 20) / 20));
-    if (this.music) this.music.volume = this.mutedFlag ? 0 : AUDIO.musicVolume * this.volumeLevel * 2;
+    this.volumeLevel = clampLevel(value);
+    if (this.music) this.music.volume = this.audibleMusic ? this.musicGain() : 0;
     this.persist();
+  }
+
+  /** Volumen de la musica, independiente del general y de los efectos. */
+  get musicVolume(): number {
+    return this.musicVolumeLevel;
+  }
+
+  setMusicVolume(value: number): void {
+    this.musicVolumeLevel = clampLevel(value);
+    if (this.music) this.music.volume = this.audibleMusic ? this.musicGain() : 0;
+    this.persist();
+  }
+
+  get musicEnabled(): boolean {
+    return this.musicEnabledFlag;
+  }
+
+  /** Apagar la musica sin tocar los efectos; encenderla la devuelve donde estaba. */
+  setMusicEnabled(enabled: boolean): void {
+    if (this.musicEnabledFlag === enabled) return;
+    this.musicEnabledFlag = enabled;
+    if (!this.audibleMusic) {
+      this.silence();
+    } else if (this.desiredTrack) {
+      this.crossFadeTo(this.desiredTrack);
+    }
+    this.persist();
+  }
+
+  /** Volumen real de la pista de musica: base del motor por los dos niveles. */
+  private musicGain(): number {
+    return AUDIO.musicVolume * this.musicVolumeLevel * this.volumeLevel * 2;
+  }
+
+  /** Hay musica sonando si nada la silencia y no esta apagada. */
+  private get audibleMusic(): boolean {
+    return !this.mutedFlag && this.musicEnabledFlag;
   }
 
   get muted(): boolean {
@@ -81,7 +139,7 @@ export class AudioEngine implements AudioController {
 
   private crossFadeTo(url: string): void {
     this.desiredTrack = url;
-    if (this.mutedFlag || !this.context) return;
+    if (!this.audibleMusic || !this.context) return;
     try {
       const next = new Audio(url);
       next.loop = true;
@@ -100,7 +158,7 @@ export class AudioEngine implements AudioController {
     try {
       const element = new Audio(url ?? AUDIO.tracks[this.trackIndex % AUDIO.tracks.length]);
       element.loop = true;
-      element.volume = silent ? 0 : AUDIO.musicVolume * this.volume * 2;
+      element.volume = silent || !this.audibleMusic ? 0 : this.musicGain();
       void element.play().catch(() => undefined);
       this.music = element;
     } catch {
@@ -109,7 +167,7 @@ export class AudioEngine implements AudioController {
   }
 
   private fadeIn(element: HTMLAudioElement): void {
-    const target = AUDIO.musicVolume * this.volume * 2;
+    const target = this.musicGain();
     this.animateVolume(element, element.volume, target, (done) => {
       if (!done) return;
     });
@@ -159,7 +217,7 @@ export class AudioEngine implements AudioController {
 
   toggleMute(): boolean {
     this.mutedFlag = !this.mutedFlag;
-    if (this.mutedFlag) {
+    if (!this.audibleMusic) {
       this.silence();
     } else if (this.desiredTrack) {
       this.silence();
@@ -352,22 +410,34 @@ export class AudioEngine implements AudioController {
   private readPrefs(): AudioPrefs {
     try {
       const raw = window.localStorage.getItem(AUDIO.storageKey);
-      if (!raw) return { volume: 0.5, muted: false };
-      if (raw === "muted") return { volume: 0.5, muted: true };
-      if (raw === "on") return { volume: 0.5, muted: false };
+      if (!raw) return defaultPrefs();
+      if (raw === "muted") return { ...defaultPrefs(), muted: true };
+      if (raw === "on") return defaultPrefs();
       const parsed = JSON.parse(raw) as Partial<AudioPrefs>;
       return {
-        volume: typeof parsed.volume === "number" ? Math.min(1, Math.max(0, parsed.volume)) : 0.5,
+        volume: typeof parsed.volume === "number" ? clampLevel(parsed.volume) : 0.5,
         muted: parsed.muted === true,
+        // Un archivo viejo sin estos campos suena como antes: musica al nivel base y prendida.
+        musicVolume:
+          typeof parsed.musicVolume === "number" ? clampLevel(parsed.musicVolume) : DEFAULT_MUSIC_VOLUME,
+        musicEnabled: parsed.musicEnabled !== false,
       };
     } catch {
-      return { volume: 0.5, muted: false };
+      return defaultPrefs();
     }
   }
 
   private persist(): void {
     try {
-      window.localStorage.setItem(AUDIO.storageKey, JSON.stringify({ volume: this.volume, muted: this.mutedFlag }));
+      window.localStorage.setItem(
+        AUDIO.storageKey,
+        JSON.stringify({
+          volume: this.volume,
+          muted: this.mutedFlag,
+          musicVolume: this.musicVolumeLevel,
+          musicEnabled: this.musicEnabledFlag,
+        }),
+      );
     } catch {
       /* almacenamiento no disponible */
     }

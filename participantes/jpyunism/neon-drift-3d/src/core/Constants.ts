@@ -667,9 +667,9 @@ export const TUTORIAL = {
 
 /** Geometria de la reticula del apuntado. */
 export const RETICLE = {
-  /** Radio del anillo abierto, en metros. */
-  radius: 0.62,
-  thickness: 0.055,
+  /** Radio del anillo abierto, en metros: mas chico que antes para no tapar al Hostil. */
+  radius: 0.52,
+  thickness: 0.05,
   /** Escala del anillo cuando el iman engancha un objetivo. */
   lockedScale: 0.55,
   /** Velocidad de cierre y apertura, por segundo. */

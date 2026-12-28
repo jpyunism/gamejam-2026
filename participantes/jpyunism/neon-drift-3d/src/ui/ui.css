@@ -57,6 +57,12 @@ body {
   height: 100%;
 }
 
+/* Durante un Run el puntero tapa justo lo que se esta mirando: sobra. En las Pantallas
+   vuelve, porque ahi se hace click. */
+body[data-screen="run"] #app canvas {
+  cursor: none;
+}
+
 /* ---------------------------------------------------------------- HUD ---- */
 
 #hud {

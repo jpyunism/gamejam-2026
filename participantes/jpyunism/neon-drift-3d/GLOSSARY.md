@@ -129,7 +129,7 @@ La cualidad de un **Run** que la persona percibe como peso, respuesta y feedback
 _Avoid_: juice, game feel, sensación
 
 **Audio**:
-La música de **Neon Drift** que suena durante un **Run** más los efectos de disparo, impacto, muerte y daño que genera el **Port**; se silencia con una tecla y la preferencia sobrevive al **Run**.
+La música de **Neon Drift** que suena durante un **Run** más los efectos que genera el **Port**. La música se apaga y se regula por su cuenta, aparte del silencio general: las dos preferencias sobreviven al **Run**.
 _Avoid_: sonido, sfx, soundtrack
 
 ## Alrededor de la partida

@@ -5,6 +5,8 @@ export interface SpawnOrder {
   kind: EnemyKind;
   /** Multiplicador de HP y dano de la oleada. */
   statScale: number;
+  /** Multiplicador de velocidad de la oleada: sube mas tarde y con tope. */
+  speedScale: number;
   /** Variante de Elite, o null en el goteo comun. */
   elite: EliteKind | null;
 }
@@ -51,6 +53,15 @@ export class WaveManager {
 
   get statScale(): number {
     return 1 + (this.wave - 1) * WAVES.statGrowth;
+  }
+
+  /**
+   * La velocidad sube mas despacio que la vida y con tope: es la unica estadistica que
+   * el Jugador no puede compensar con dano.
+   */
+  get speedScale(): number {
+    const waves = Math.max(0, this.wave - WAVES.speedGrowthFromWave + 1);
+    return Math.min(WAVES.speedCap, 1 + waves * WAVES.speedGrowth);
   }
 
   get dripInterval(): number {
@@ -103,8 +114,10 @@ export class WaveManager {
     const size = WAVES.hordeMin + Math.floor(this.rng() * (WAVES.hordeMax - WAVES.hordeMin + 1));
     // Desde la Oleada de Elites, la Horda siempre entra con una: es su pico, no una sorpresa.
     const leader = this.wave >= ELITE.fromWave ? this.rollElite() : null;
+    // Desde la segunda Oleada de Elites encabeza con dos: el pico tiene que escalar.
+    const second = this.wave >= ELITE.secondFromWave ? this.rollElite() : null;
     for (let index = 0; index < size; index += 1) {
-      const elite = index === 0 ? leader : null;
+      const elite = index === 0 ? leader : index === 1 ? second : null;
       this.queue(this.rollKind(profile.chaserShare), elite);
     }
     for (let index = 0; index < profile.tanks; index += 1) this.queue("tank", null);
@@ -122,7 +135,7 @@ export class WaveManager {
   }
 
   private queue(kind: EnemyKind, elite: EliteKind | null): void {
-    this.pending.push({ kind, statScale: this.statScale, elite });
+    this.pending.push({ kind, statScale: this.statScale, speedScale: this.speedScale, elite });
   }
 
   reset(): void {

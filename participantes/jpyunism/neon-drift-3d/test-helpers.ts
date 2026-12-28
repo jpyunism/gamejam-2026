@@ -55,6 +55,19 @@ declare global {
       pickPowerUp(id: string): void;
       bulletPositions(): { x: number; z: number }[];
       loadout(): [string, string];
+      hitStops(): number;
+      shake(): number;
+      waveSpeedScale(): number;
+      enemyPush(id: number): number;
+      setScreenShake(on: boolean): void;
+      damageNumbers(): number;
+      enemyBars(): number;
+      ranks(): { id: string; rank: number; max: number }[];
+      overdriveKind(): string | null;
+      phaseNodes(): number;
+      lastShot(): { pierce: number; bounce: number; knockback: number } | null;
+      spawnLoot(kind: string, x: number, z: number, variant?: string): void;
+      screen(): "menu" | "run" | "gameover";
     };
   }
 }

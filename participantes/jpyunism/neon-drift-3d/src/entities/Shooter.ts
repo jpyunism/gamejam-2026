@@ -34,8 +34,15 @@ export class Shooter extends Enemy {
   private strafeSign = 1;
   private strafeTimer = 0;
 
-  constructor(scene: THREE.Scene, physics: Physics, x: number, z: number, statScale: number) {
-    super("shooter", scene, physics, x, z, statScale);
+  constructor(
+    scene: THREE.Scene,
+    physics: Physics,
+    x: number,
+    z: number,
+    statScale: number,
+    speedScale = 1,
+  ) {
+    super("shooter", scene, physics, x, z, statScale, speedScale);
   }
 
   override step(ctx: EnemyStepContext): void {

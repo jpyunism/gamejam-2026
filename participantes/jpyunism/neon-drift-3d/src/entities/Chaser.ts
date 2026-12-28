@@ -25,8 +25,15 @@ export const CHASER_LOOK = {
 export class Chaser extends Enemy {
   private age = 0;
 
-  constructor(scene: THREE.Scene, physics: Physics, x: number, z: number, statScale: number) {
-    super("chaser", scene, physics, x, z, statScale);
+  constructor(
+    scene: THREE.Scene,
+    physics: Physics,
+    x: number,
+    z: number,
+    statScale: number,
+    speedScale = 1,
+  ) {
+    super("chaser", scene, physics, x, z, statScale, speedScale);
   }
 
   override step(ctx: EnemyStepContext): void {

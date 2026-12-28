@@ -23,14 +23,15 @@ export function createEnemy(
   x: number,
   z: number,
   statScale = 1,
+  speedScale = 1,
 ): Enemy {
   switch (kind) {
     case "chaser":
-      return new Chaser(scene, physics, x, z, statScale);
+      return new Chaser(scene, physics, x, z, statScale, speedScale);
     case "shooter":
-      return new Shooter(scene, physics, x, z, statScale);
+      return new Shooter(scene, physics, x, z, statScale, speedScale);
     case "tank":
-      return new Tank(scene, physics, x, z, statScale);
+      return new Tank(scene, physics, x, z, statScale, speedScale);
     default: {
       const unknown: never = kind;
       throw new Error(`Arquetipo de enemigo desconocido: ${String(unknown)}`);

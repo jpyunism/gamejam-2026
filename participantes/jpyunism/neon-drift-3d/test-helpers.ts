@@ -19,6 +19,7 @@ declare global {
       spawnTelegraphed(kind: string): void;
       forceHorde(): string;
       pendingSpawns(): number;
+      queued(): number;
       grantCoins(amount: number): void;
       hurtPlayer(amount: number): void;
       forceLevelUp(): void;
@@ -35,6 +36,7 @@ declare global {
         kind: string;
         hp: number;
         maxHp: number;
+        damage: number;
         x: number;
         z: number;
         elite: string | null;

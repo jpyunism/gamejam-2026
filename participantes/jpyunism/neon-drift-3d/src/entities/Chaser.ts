@@ -30,10 +30,11 @@ export class Chaser extends Enemy {
     physics: Physics,
     x: number,
     z: number,
-    statScale: number,
+    hpScale: number,
+    damageScale: number,
     speedScale = 1,
   ) {
-    super("chaser", scene, physics, x, z, statScale, speedScale);
+    super("chaser", scene, physics, x, z, hpScale, damageScale, speedScale);
   }
 
   override step(ctx: EnemyStepContext): void {

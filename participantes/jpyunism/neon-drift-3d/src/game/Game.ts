@@ -94,7 +94,8 @@ declare global {
 /** Aparicion avisada y todavia no creada: el anillo ya esta, el Hostil todavia no. */
 interface PendingSpawn {
   kind: EnemyKind;
-  statScale: number;
+  hpScale: number;
+  damageScale: number;
   /** Escalado de velocidad de la Oleada en que se programo, no en la que entra. */
   speedScale: number;
   elite: EliteKind | null;
@@ -183,6 +184,8 @@ export interface GameDebug {
   forceHorde(): string;
   /** Avisos de aparicion todavia sin resolver. */
   pendingSpawns(): number;
+  /** Apariciones encoladas por la Oleada que todavia no se avisaron. */
+  queued(): number;
   /** Hostiles vivos con su vida y su estado elemental: el gate mide dano y sinergias. */
   enemies(): {
     id: number;
@@ -191,6 +194,8 @@ export interface GameDebug {
     elite: EliteKind | null;
     hp: number;
     maxHp: number;
+    /** Dano por golpe ya escalado: el gate mide a los jefes con esto. */
+    damage: number;
     x: number;
     z: number;
     burning: boolean;
@@ -1137,7 +1142,8 @@ export class Game {
     this.effects.spawnTelegraph(point, ENEMY.tank.radius, WAVES.spawnTelegraph);
     this.pendingSpawns.push({
       kind: order.kind,
-      statScale: order.statScale,
+      hpScale: order.hpScale,
+      damageScale: order.damageScale,
       speedScale: order.speedScale,
       elite: order.elite,
       x: point.x,
@@ -1156,7 +1162,8 @@ export class Game {
         pending.kind,
         pending.x,
         pending.z,
-        pending.statScale,
+        pending.hpScale,
+        pending.damageScale,
         pending.elite,
         pending.speedScale,
       );
@@ -1181,9 +1188,9 @@ export class Game {
     );
   }
 
-  private spawnEnemy(kind: EnemyKind, distance?: number, statScale = this.waves.statScale): void {
+  private spawnEnemy(kind: EnemyKind, distance?: number): void {
     const point = this.spawnPoint(distance);
-    this.addEnemy(kind, point.x, point.z, statScale, null);
+    this.addEnemy(kind, point.x, point.z, this.waves.hpScale, this.waves.damageScale);
   }
 
 
@@ -1192,12 +1199,13 @@ export class Game {
     kind: EnemyKind,
     x: number,
     z: number,
-    statScale: number,
+    hpScale: number,
+    damageScale: number,
     elite: EliteKind | null = null,
     speedScale: number = this.waves.speedScale,
   ): Enemy | null {
     if (this.enemies.length >= GAME.maxEnemies) return null;
-    const enemy = createEnemy(kind, this.scene, this.physics, x, z, statScale, speedScale);
+    const enemy = createEnemy(kind, this.scene, this.physics, x, z, hpScale, damageScale, speedScale);
     if (elite) enemy.setElite(elite);
     // Siempre un clon: un mismo Object3D no puede estar en dos lugares, y el acento
     // emisivo de faccion se copia por instancia (el flash de golpe es de cada Enemigo).
@@ -1676,7 +1684,14 @@ export class Game {
         return { x: direction.x, z: direction.z };
       },
       spawnEnemyAt: (kind, x, z, elite) =>
-        this.addEnemy(kind, x, z, this.waves.statScale, elite ?? null)?.id ?? -1,
+        this.addEnemy(
+          kind,
+          x,
+          z,
+          this.waves.hpScale,
+          this.waves.damageScale,
+          elite ?? null,
+        )?.id ?? -1,
       bulletPositions: () => this.bullets.positions(),
       autoFire: (on?: boolean) => {
         if (on !== undefined) this.controls.set("autoFire", on);
@@ -1759,6 +1774,7 @@ export class Game {
             kind: enemy.kind,
             hp: enemy.hp,
             maxHp: enemy.maxHp,
+            damage: enemy.damage,
             x: enemy.position.x,
             z: enemy.position.z,
             elite: enemy.elite,
@@ -1768,7 +1784,8 @@ export class Game {
       spawnTelegraphed: (kind) =>
         this.spawnFromWave({
           kind,
-          statScale: this.waves.statScale,
+          hpScale: this.waves.hpScale,
+          damageScale: this.waves.damageScale,
           speedScale: this.waves.speedScale,
           elite: null,
         }),
@@ -1777,6 +1794,7 @@ export class Game {
         return this.waves.hordeId ?? "";
       },
       pendingSpawns: () => this.pendingSpawns.length,
+      queued: () => this.waves.pendingCount,
       setLevel: (level) => {
         this.state.level = Math.max(1, Math.floor(level));
       },

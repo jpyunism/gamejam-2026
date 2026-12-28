@@ -277,19 +277,28 @@ export const LEVELUP = {
  */
 export const WAVES = {
   /** La primera horda llega mas tarde que las siguientes: tiempo para aprender. */
-  firstHordeDelay: 40,
-  hordeEvery: 25,
+  firstHordeDelay: 32,
+  hordeEvery: 20,
   hordeWindow: 10,
-  hordeMin: 6,
-  hordeMax: 10,
-  dripMin: 3,
-  dripMax: 1.6,
+  hordeMin: 9,
+  hordeMax: 14,
+  dripMin: 2.4,
+  dripMax: 1.1,
   /** Oleada en la que el goteo llega a su ritmo minimo. */
   dripRampWaves: 6,
   /** Chaser 60% / Shooter 40% en el goteo. */
   chaserShare: 0.6,
-  /** 1 + 0.1 por oleada, aplicado a HP y dano de los enemigos. */
-  statGrowth: 0.1,
+  /**
+   * Vida: compuesta por Oleada. Es la palanca que se siente como cada vez cuesta mas
+   * matar. El tope existe para que la Run no se vuelva un muro a mano.
+   */
+  hpGrowth: 0.1,
+  hpCap: 6,
+  /**
+   * Dano: lineal y mas suave que la vida. Si creciera igual, el golpe que antes costaba
+   * medio Escudo pasaria a matar de una y la dificultad dejaria de ser jugable.
+   */
+  damageGrowth: 0.08,
   /**
    * La velocidad tambien escala, mas despacio y desde mas tarde: un Chaser que acelera
    * desde la Oleada 1 deja de ser esquivable. El tope existe por lo mismo.
@@ -298,9 +307,9 @@ export const WAVES = {
   speedGrowthFromWave: 4,
   speedCap: 1.2,
   /** A partir de esta oleada la horda suma un Tank extra. */
-  extraTankFromWave: 6,
+  extraTankFromWave: 4,
   /** Segundos entre dos apariciones de la cola de spawn. */
-  spawnInterval: 0.55,
+  spawnInterval: 0.4,
   /**
    * Aviso previo de cada aparicion: el anillo crece y recien despues entra el Hostil.
    * Sin esto la Oleada aparece encima del Jugador sin que pueda leerla.
@@ -343,9 +352,9 @@ export const ELITE = {
   fromWave: 3,
   /** Desde esta Oleada la Horda encabeza con dos: el pico tambien escala. */
   secondFromWave: 7,
-  /** Vida y dano extra sobre el arquetipo base. */
-  hpMul: 2.4,
-  damageMul: 1.3,
+  /** Vida y dano extra sobre el arquetipo base: el jefe de la Horda tiene que pesar. */
+  hpMul: 3.2,
+  damageMul: 1.7,
   /** Se dibuja mas grande: tiene que leerse distinto a un metro de distancia. */
   scale: 1.22,
   /** swift: mas rapida. */
@@ -479,7 +488,8 @@ export const AUDIO = {
 } as const;
 
 export const GAME = {
-  maxEnemies: 40,
+  /** Tope de Hostiles vivos: mas alto para que las Hordas nuevas no se frenen solas. */
+  maxEnemies: 56,
   maxProjectiles: 90,
   maxEnemyProjectiles: 30,
 } as const;

@@ -257,7 +257,7 @@ Un **Arma** que no deja estado y cobra el que ya tiene el **Hostil**: Plasma, Pu
 _Avoid_: arma cinetica, arma secundaria
 **Elite:**
 
-Variante superior de un **Hostil** que encabeza cada **Horda** desde la tercera **Oleada**: 2,4x de vida, 1,3x de daño, más grande y con un anillo ámbar en el piso. Su variante —veloz, ráfaga o blindada— cambia cómo se juega contra ella.
+Variante superior de un **Hostil** que encabeza cada **Horda** desde la tercera **Oleada**: 3,2x de vida, 1,7x de daño, más grande y con un anillo ámbar en el piso. Su variante —veloz, ráfaga o blindada— cambia cómo se juega contra ella.
 _Avoid_: mini-jefe, campeón, jefe
 
 **Horda:**

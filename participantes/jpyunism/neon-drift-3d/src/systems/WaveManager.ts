@@ -3,8 +3,10 @@ import type { EliteKind, EnemyKind } from "../core/Constants";
 
 export interface SpawnOrder {
   kind: EnemyKind;
-  /** Multiplicador de HP y dano de la oleada. */
-  statScale: number;
+  /** Multiplicador de vida de la oleada. */
+  hpScale: number;
+  /** Multiplicador de dano de la oleada: crece menos que la vida. */
+  damageScale: number;
   /** Multiplicador de velocidad de la oleada: sube mas tarde y con tope. */
   speedScale: number;
   /** Variante de Elite, o null en el goteo comun. */
@@ -51,8 +53,20 @@ export class WaveManager {
     this.dripTimer = this.dripInterval;
   }
 
-  get statScale(): number {
-    return 1 + (this.wave - 1) * WAVES.statGrowth;
+  /**
+   * Vida compuesta por Oleada: cada una multiplica sobre la anterior. Es la palanca de
+   * dificultad que se siente como "cada vez cuesta mas matar", con tope.
+   */
+  get hpScale(): number {
+    return Math.min(WAVES.hpCap, Math.pow(1 + WAVES.hpGrowth, this.wave - 1));
+  }
+
+  /**
+   * Dano lineal y mas suave: la dificultad sube matando mas despacio, no borrando al
+   * Jugador de un golpe.
+   */
+  get damageScale(): number {
+    return 1 + (this.wave - 1) * WAVES.damageGrowth;
   }
 
   /**
@@ -135,7 +149,13 @@ export class WaveManager {
   }
 
   private queue(kind: EnemyKind, elite: EliteKind | null): void {
-    this.pending.push({ kind, statScale: this.statScale, speedScale: this.speedScale, elite });
+    this.pending.push({
+      kind,
+      hpScale: this.hpScale,
+      damageScale: this.damageScale,
+      speedScale: this.speedScale,
+      elite,
+    });
   }
 
   reset(): void {

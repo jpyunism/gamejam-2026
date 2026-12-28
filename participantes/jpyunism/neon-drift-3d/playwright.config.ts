@@ -27,8 +27,9 @@ export default defineConfig({
   },
   webServer: {
     // --strictPort: si el puerto esta tomado, falla en vez de levantar en otro y dejar que
-    // los casos hablen con el servidor de al lado.
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    // los casos hablen con el servidor de al lado. --bypass-lock: Vite bloquea un segundo
+    // dev server del mismo proyecto, y el gate necesita el suyo aunque haya otro abierto.
+    command: `npm run dev -- --port ${PORT} --strictPort --bypass-lock`,
     port: PORT,
     reuseExistingServer: false,
     timeout: 30000,

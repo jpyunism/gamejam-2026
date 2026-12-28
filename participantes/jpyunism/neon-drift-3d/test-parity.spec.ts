@@ -453,4 +453,65 @@ test("la musica se enciende, apaga y regula aparte, y persiste", async ({ page }
   // El volumen general no se movio: son dos controles distintos.
   expect(String(prefs?.volume)).toBe(generalBefore);
 });
+test("cada Oleada trae mas Enemigos y con mas vida", async ({ page }) => {
+  await startRun(page);
+
+  const atOne = await page.evaluate(() => {
+    const debug = window.__NEON_DRIFT_DEBUG__!;
+    debug.clearEnemies();
+    debug.setWave(1);
+    debug.spawnEnemyAt("chaser", 6, 0);
+    return debug.enemies().find((enemy) => enemy.kind === "chaser")?.maxHp ?? 0;
+  });
+  const atTen = await page.evaluate(() => {
+    const debug = window.__NEON_DRIFT_DEBUG__!;
+    debug.clearEnemies();
+    debug.setWave(10);
+    debug.spawnEnemyAt("chaser", 6, 0);
+    return debug.enemies().find((enemy) => enemy.kind === "chaser")?.maxHp ?? 0;
+  });
+
+  // La vida escala compuesta: a la Oleada 10 un Chaser aguanta mas del doble.
+  expect(atOne).toBeGreaterThan(0);
+  expect(atTen).toBeGreaterThan(atOne * 2);
+});
+
+test("la Horda crece con la dificultad", async ({ page }) => {
+  await startRun(page);
+
+  const size = await page.evaluate(() => {
+    const debug = window.__NEON_DRIFT_DEBUG__!;
+    debug.clearEnemies();
+    debug.setWave(1);
+    debug.forceHorde();
+    // Lo encolado por la Horda mas lo que ya espera su telegrafo.
+    return debug.queued() + debug.pendingSpawns();
+  });
+
+  // hordeMin es 9; una Horda de la primera Oleada ya no baja de ahi.
+  expect(size).toBeGreaterThanOrEqual(9);
+});
+
+test("el jefe de la Horda aguanta y pega mas que un Hostil comun", async ({ page }) => {
+  await startRun(page);
+
+  const stats = await page.evaluate(() => {
+    const debug = window.__NEON_DRIFT_DEBUG__!;
+    debug.clearEnemies();
+    debug.setWave(5);
+    debug.spawnEnemyAt("chaser", 8, 0);
+    debug.spawnEnemyAt("chaser", 8, 4, "armored");
+    const list = debug.enemies();
+    return {
+      normal: list.find((enemy) => enemy.kind === "chaser" && enemy.elite === null) ?? null,
+      boss: list.find((enemy) => enemy.kind === "chaser" && enemy.elite !== null) ?? null,
+    };
+  });
+
+  expect(stats.normal).not.toBeNull();
+  expect(stats.boss).not.toBeNull();
+  // hpMul 3.2 y damageMul 1.7 sobre el arquetipo ya escalado por la Oleada.
+  expect(stats.boss!.maxHp).toBeGreaterThan(stats.normal!.maxHp * 3);
+  expect(stats.boss!.damage).toBeGreaterThan(stats.normal!.damage);
+});
 

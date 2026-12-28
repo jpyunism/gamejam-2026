@@ -100,15 +100,19 @@ export abstract class Enemy {
     physics: Physics,
     x: number,
     z: number,
-    statScale: number,
+    hpScale: number,
+    damageScale: number,
     speedScale = 1,
   ) {
     const stats = ENEMY[kind];
-    const scale = Number.isFinite(statScale) && statScale > 0 ? statScale : 1;
+    // Vida y dano crecen por curvas distintas: el Port sube la dificultad matando mas
+    // despacio, no matando al Jugador de un golpe.
+    const hpFactor = Number.isFinite(hpScale) && hpScale > 0 ? hpScale : 1;
+    const damageFactor = Number.isFinite(damageScale) && damageScale > 0 ? damageScale : 1;
     this.kind = kind;
     this.radius = stats.radius;
-    this.maxHp = Math.max(ENEMY_FX.minStat, Math.round(stats.maxHp * scale));
-    this.damage = Math.max(ENEMY_FX.minStat, Math.round(stats.damage * scale));
+    this.maxHp = Math.max(ENEMY_FX.minStat, Math.round(stats.maxHp * hpFactor));
+    this.damage = Math.max(ENEMY_FX.minStat, Math.round(stats.damage * damageFactor));
     this.waveSpeed = Number.isFinite(speedScale) && speedScale > 0 ? speedScale : 1;
     this.hp = this.maxHp;
     this.position.set(x, 0, z);

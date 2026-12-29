@@ -33,6 +33,45 @@ const ACTOR_ART: Record<ActorKind, { file: string; radius: number; fit: number }
 /** Carpeta publica del pack: Vite la sirve tal cual, sin empaquetar. */
 const MODELS_BASE = `${import.meta.env.BASE_URL}models/kenney/`;
 
+/** Arte propio: los `.blend` de `art/blender/` exportados por `npm run art:export`. */
+const OWN_BASE = `${import.meta.env.BASE_URL}models/actores/`;
+
+/**
+ * Giro del arte propio. El `.blend` de un Actor se modela con la nariz en +X -la misma
+ * convencion que el Prop de Arma- y el juego espera +Z: un cuarto de vuelta lo arregla sin
+ * tocar la malla. El pack Kenney mira a -Z y usa `MODEL_YAW`.
+ */
+const OWN_YAW = -Math.PI / 2;
+
+/** Que actores tienen arte propio cargado. Lo lee el gate para probar de donde sale. */
+export type ActorArtSource = "propio" | "kenney" | "ninguno";
+const sources = new Map<ActorKind, ActorArtSource>();
+
+/** Manifiesto del arte propio, cacheado: se pide una sola vez en todo el arranque. */
+let manifestPromise: Promise<Partial<Record<ActorKind, { glb: string }>>> | null = null;
+
+function ownManifest(): Promise<Partial<Record<ActorKind, { glb: string }>>> {
+  if (manifestPromise !== null) return manifestPromise;
+  manifestPromise = fetch(`${OWN_BASE}manifest.json`)
+    .then(async (response) => {
+      if (!response.ok) return {};
+      const parsed = (await response.json()) as { actores?: Partial<Record<ActorKind, { glb: string }>> };
+      return parsed.actores ?? {};
+    })
+    .catch(() => ({}));
+  return manifestPromise;
+}
+
+/** De donde salio el arte de cada actor: para el gate, no para el juego. */
+export function actorArtSources(): Record<ActorKind, ActorArtSource> {
+  return {
+    player: sources.get("player") ?? "ninguno",
+    chaser: sources.get("chaser") ?? "ninguno",
+    shooter: sources.get("shooter") ?? "ninguno",
+    tank: sources.get("tank") ?? "ninguno",
+  };
+}
+
 /**
  * Carga en paralelo los cuatro actores. Es resiliente: si un archivo falta o esta roto,
  * ese actor queda en null y su entidad se queda con la geometria procedural. Nunca tira.
@@ -49,16 +88,46 @@ export async function loadActorModels(): Promise<ActorModels> {
 
 async function loadOne(kind: ActorKind): Promise<THREE.Object3D | null> {
   const art = ACTOR_ART[kind];
-  const model = await loadNormalizedModel(
-    MODELS_BASE + art.file,
-    art.radius * 2 * art.fit,
-    { yaw: MODEL_YAW },
-  );
+  const size = art.radius * 2 * art.fit;
+
+  // El arte propio gana sobre el pack: es el que tiene el Contrato de material escrito.
+  const own = await loadOwn(kind, size);
+  if (own !== null) {
+    sources.set(kind, "propio");
+    return dress(own, kind);
+  }
+
+  const model = await loadNormalizedModel(MODELS_BASE + art.file, size, { yaw: MODEL_YAW });
   if (model === null) {
     // Un aviso, no un error: el gate exige consola limpia y el juego sigue sin el modelo.
     console.warn(`[art] no se pudo cargar ${art.file}; ${kind} usa geometria procedural`);
     return null;
   }
+  sources.set(kind, "kenney");
+  return dress(model, kind);
+}
+
+/**
+ * Carga el GLB propio del actor si el manifiesto lo declara. Sin manifiesto, sin archivo o
+ * con un GLB roto devuelve null y el actor se queda con el pack: el juego nunca depende de
+ * que el arte propio haya cargado.
+ */
+async function loadOwn(kind: ActorKind, size: number): Promise<THREE.Object3D | null> {
+  const manifest = await ownManifest();
+  if (manifest[kind] === undefined) return null;
+  const model = await loadNormalizedModel(`${OWN_BASE}${kind}.glb`, size, { yaw: OWN_YAW });
+  if (model === null) {
+    console.warn(`[art] no se pudo cargar ${kind}.glb; ${kind} vuelve al pack`);
+  }
+  return model;
+}
+
+/**
+ * Deja el Modelo listo para el juego: cambia la paleta por la familia de casco, agrega el
+ * acento de faccion y libera los materiales del GLB. Se hace una sola vez por modelo fuente,
+ * antes de clonarlo para cada actor.
+ */
+function dress(model: THREE.Object3D, kind: ActorKind): THREE.Object3D {
   const prepared = prepareActorModel(model, kind);
   // El modelo fuente ya no usa los materiales del GLB: se liberan una sola vez, antes de
   // clonar. Los clones heredan la familia de casco cacheada.

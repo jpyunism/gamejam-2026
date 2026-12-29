@@ -80,7 +80,7 @@ import { TouchControls } from "../ui/TouchControls";
 import { Arena } from "../world/Arena";
 import { CameraRig } from "../world/CameraRig";
 import { PillarField } from "../world/Pillars";
-import { cloneActorModel, loadActorModels, type ActorModels } from "../world/Models";
+import { actorArtSources, cloneActorModel, loadActorModels, type ActorModels } from "../world/Models";
 import { loadWeaponModels } from "../world/WeaponModels";
 import { configureRenderer, createRenderLayer, type RenderLayer } from "../world/Environment";
 import { Reticle } from "../world/Reticle";
@@ -149,6 +149,8 @@ export interface GameDebug {
   bulletPositions(): { x: number; z: number }[];
   /** Arte cargado: si el Jugador y cuantos Enemigos dibujan la nave del pack. */
   artStatus(): { player: boolean; enemies: number; enemiesWithModel: number };
+  /** De donde sale el arte de cada actor: propio (Blender), pack, o ninguno. */
+  actorArt(): Record<string, "propio" | "kenney" | "ninguno">;
   /** Interruptor del auto-fire: sin argumento lo consulta, con argumento lo fija. */
   autoFire(on?: boolean): boolean;
   /** true si el iman engancho un objetivo en este frame. */
@@ -1805,6 +1807,7 @@ export class Game {
         enemies: this.enemies.length,
         enemiesWithModel: this.enemies.filter((enemy) => enemy.usesShipModel()).length,
       }),
+      actorArt: () => actorArtSources(),
       enemyRimPoint: (kind) => {
         const candidates = this.enemies.filter((enemy) => !enemy.dead && (kind ? enemy.kind === kind : true));
         if (candidates.length === 0) return null;

@@ -169,7 +169,7 @@ _Avoid_: tests, CI, suite
 
 **Modelo**:
 
-El GLB que dibuja un actor —nave del **Jugador** o de un **Enemigo**— normalizado a la escala métrica y con la proa hacia +Z. Sale del Kenney Space Kit (CC0) y vive en `public/models/kenney/`.
+El GLB que dibuja un actor —nave del **Jugador** o de un **Enemigo**— normalizado a la escala métrica y con la proa hacia +Z. Sale del Kenney Space Kit (CC0) en `public/models/kenney/` o del `.blend` propio del actor en `public/models/actores/`; el propio gana cuando existe.
 _Avoid_: mesh, sprite, prefab
 
 **Prop de Arma**:

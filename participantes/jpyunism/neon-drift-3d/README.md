@@ -23,6 +23,7 @@ El original 2D vive en `../` (Phaser 4) y no se toca: este proyecto es hermano, 
 - **Controles táctiles** con dos sticks flotantes, disparo y **Pausa**, más una capa que pide el teléfono en horizontal y fullscreen al primer toque.
 - **Arte realista**: un **Modelo** del pack CC0 por actor, materiales PBR, IBL, sombras y bloom.
 - **Arte de Armas propio**: las cinco **Armas** modeladas en Blender, con el GLB del **Pedestal** y el icono del **HUD** salidos del mismo `.blend` en cada una ([ADR 0022](./docs/adr/0022-arte-de-armas-en-blender.md)).
+- **Arte de actor propio**: el **Chaser** estrena **Modelo** modelado en Blender por el mismo pipeline; los otros tres siguen con el pack ([ADR 0023](./docs/adr/0023-arte-de-actores-en-blender.md)).
 - **Ayudas de control**: **Reticula** con **Iman**, **Auto-fire**, **Esquiva** y aviso de **Amenaza** fuera de cuadro, todo apagable en Ajustes.
 - **Onboarding**: tres **Objetivos** que se tildan solos en la primera **Run** y chips de teclas en las tres primeras.
 
@@ -96,7 +97,7 @@ El área de juego se mide con el viewport de maquetado (`documentElement.clientW
 
 ## Arte y render
 
-La nave del **Jugador** y los tres **Enemigos** usan un **Modelo** GLB distinto cada uno, del Kenney Space Kit (CC0) en `public/models/kenney/` con su licencia al lado ([ADR 0011](./docs/adr/0011-arte-de-actores-glb-cc0.md)). El kit es low-poly y estilizado; el realismo lo ponen los materiales: casco metálico con normal map de paneles generado por canvas, trim más rugoso y cabina oscura, más un **Acento de facción** emisivo —cian, magenta, ámbar y violeta— para que en cenital se distinga quién es quién. Cada **Enemigo** clona el modelo y su acento, así el flash de un golpe no enciende a los demás.
+La nave del **Jugador** y los tres **Enemigos** usan un **Modelo** GLB distinto cada uno. Tres vienen del Kenney Space Kit (CC0) en `public/models/kenney/` con su licencia al lado ([ADR 0011](./docs/adr/0011-arte-de-actores-glb-cc0.md)); el **Chaser** estrena el suyo desde `art/blender/chaser.blend` ([ADR 0023](./docs/adr/0023-arte-de-actores-en-blender.md)), y el manifiesto de `public/models/actores/` es el que dice cuáles existen. El propio gana sobre el pack; si falta, el **Actor** vuelve al kit sin que el juego se entere. El kit es low-poly y estilizado; el realismo lo ponen los materiales: casco metálico con normal map de paneles generado por canvas, trim más rugoso y cabina oscura, más un **Acento de facción** emisivo —cian, magenta, ámbar y violeta— para que en cenital se distinga quién es quién. Cada **Enemigo** clona el modelo y su acento, así el flash de un golpe no enciende a los demás.
 
 Los **Props de Arma** ya no son primitivas armadas en código: cada uno tiene su `.blend` en `art/blender/` y `npm run art:export -- <arma>` emite en una sola corrida el GLB, el icono del **HUD** y la fila del manifiesto con los hashes de los tres ([ADR 0022](./docs/adr/0022-arte-de-armas-en-blender.md)).
 

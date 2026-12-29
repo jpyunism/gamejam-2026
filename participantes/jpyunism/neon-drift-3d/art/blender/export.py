@@ -17,7 +17,14 @@ ROLES = ('plate', 'trim', 'dark', 'accent')
 def args():
     argv = sys.argv
     rest = argv[argv.index('--') + 1:] if '--' in argv else []
-    parsed = {'id': None, 'color': None, 'icon': '256', 'preview': None}
+    parsed = {
+        'id': None,
+        'color': None,
+        'icon': '256',
+        'preview': None,
+        'kind': 'arma',
+        'view': None,
+    }
     index = 0
     while index < len(rest):
         key = rest[index].lstrip('-')
@@ -26,8 +33,14 @@ def args():
             index += 2
             continue
         raise SystemExit('argumento desconocido: ' + rest[index])
-    if parsed['id'] is None or parsed['color'] is None:
-        raise SystemExit('faltan --id y --color')
+    if parsed['id'] is None:
+        raise SystemExit('falta --id')
+    if parsed['kind'] not in ('arma', 'actor'):
+        raise SystemExit('--kind tiene que ser arma o actor')
+    # El color solo hace falta para el icono del Arma: el Actor no tiene icono y su acento
+    # lo inyecta el juego, igual que el del Arma (ADR 0022).
+    if parsed['kind'] == 'arma' and parsed['color'] is None:
+        raise SystemExit('falta --color: el icono del Arma lo necesita')
     return parsed
 
 
@@ -54,7 +67,7 @@ def check_contract(prop):
     return sorted(set(names))
 
 
-def normalize(prop, target_length):
+def normalize(prop, target_length, kind='arma'):
     bpy.ops.object.select_all(action='DESELECT')
     prop.select_set(True)
     bpy.context.view_layer.objects.active = prop
@@ -63,9 +76,25 @@ def normalize(prop, target_length):
     low = Vector((min(c.x for c in coords), min(c.y for c in coords), min(c.z for c in coords)))
     high = Vector((max(c.x for c in coords), max(c.y for c in coords), max(c.z for c in coords)))
     center = (low + high) / 2.0
-    scale = target_length / (high.x - low.x)
-    prop.data.transform(Matrix.Translation(-center))
-    prop.data.transform(Matrix.Scale(scale, 4))
+    if kind == 'arma':
+        # El Arma se mide por su largo: el canon es lo que define su tamano en el icono.
+        scale = target_length / (high.x - low.x)
+        prop.data.transform(Matrix.Translation(-center))
+        prop.data.transform(Matrix.Scale(scale, 4))
+    else:
+        # El Actor se mide por su dimension mayor y apoya la base: el juego lo escala por
+        # el radio de su collider y lo posa sobre el piso de la Arena.
+        longest = max(high.x - low.x, high.y - low.y, high.z - low.z)
+        scale = target_length / longest
+        prop.data.transform(Matrix.Scale(scale, 4))
+        coords = [vertex.co for vertex in prop.data.vertices]
+        low = Vector((min(c.x for c in coords), min(c.y for c in coords), min(c.z for c in coords)))
+        high = Vector((max(c.x for c in coords), max(c.y for c in coords), max(c.z for c in coords)))
+        prop.data.transform(Matrix.Translation(Vector((
+            -(low.x + high.x) / 2.0,
+            -(low.y + high.y) / 2.0,
+            -low.z,
+        ))))
     prop.data.update()
     coords = [vertex.co for vertex in prop.data.vertices]
     low = Vector((min(c.x for c in coords), min(c.y for c in coords), min(c.z for c in coords)))
@@ -77,7 +106,7 @@ def emission(color, strength):
     return (color[0], color[1], color[2], 1.0)
 
 
-def setup_render(color, icon, transparent, radius):
+def setup_render(color, icon, transparent, radius, view='icon'):
     scene = bpy.context.scene
     engines = [item.identifier for item in scene.render.bl_rna.properties['engine'].enum_items]
     for candidate in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE', 'CYCLES'):
@@ -105,12 +134,18 @@ def setup_render(color, icon, transparent, radius):
     camera_data.angle = math.radians(30.0)
     camera = bpy.data.objects.new('icon_camera', camera_data)
     aim = Vector((0.0, 0.0, 0.02))
-    view = Vector((0.55, -1.75, 0.42)) - aim
     distance = radius / math.sin(math.radians(15.0)) * 1.06
-    camera.location = aim + view.normalized() * distance
+    if view == 'top':
+        # Cenital, que es como el juego mira a un Actor: mira hacia -Z con el arriba en +Y,
+        # que en coordenadas de juego es la camara ortografica del Run.
+        camera.location = aim + Vector((0.0, 0.0, 1.0)) * distance
+        camera.rotation_euler = (0.0, 0.0, 0.0)
+    else:
+        eye = Vector((0.55, -1.75, 0.42)) - aim
+        camera.location = aim + eye.normalized() * distance
+        camera.rotation_euler = (aim - camera.location).to_track_quat('-Z', 'Y').to_euler()
     scene.collection.objects.link(camera)
     scene.camera = camera
-    camera.rotation_euler = (aim - camera.location).to_track_quat('-Z', 'Y').to_euler()
 
     world = bpy.data.worlds.new('icon_world')
     world.use_nodes = True
@@ -166,9 +201,12 @@ def light_accent(color, strength):
 def main():
     options = args()
     weapon = options['id']
+    kind = options['kind']
     icon = int(options['icon'])
-    hex_color = options['color'].lstrip('#')
-    color = tuple(int(hex_color[index:index + 2], 16) / 255.0 for index in (0, 2, 4))
+    color = None
+    if options['color'] is not None:
+        hex_color = options['color'].lstrip('#')
+        color = tuple(int(hex_color[index:index + 2], 16) / 255.0 for index in (0, 2, 4))
 
     blend = os.path.join(ROOT, 'art', 'blender', weapon + '.blend')
     if not os.path.exists(blend):
@@ -183,9 +221,9 @@ def main():
         prop = meshes[0]
 
     roles = check_contract(prop)
-    size, scale = normalize(prop, 1.0)
+    size, scale = normalize(prop, 1.0, kind)
 
-    glb_dir = os.path.join(ROOT, 'public', 'models', 'armas')
+    glb_dir = os.path.join(ROOT, 'public', 'models', 'armas' if kind == 'arma' else 'actores')
     os.makedirs(glb_dir, exist_ok=True)
     glb = os.path.join(glb_dir, weapon + '.glb')
     bpy.ops.export_scene.gltf(
@@ -200,12 +238,21 @@ def main():
         export_lights=False,
     )
 
-    radius = 0.5 * math.sqrt(size.x ** 2 + size.y ** 2 + size.z ** 2)
-    light_accent(color, 1.15)
-    setup_render(color, icon, True, radius)
-    png = os.path.join(glb_dir, weapon + '.png')
-    bpy.context.scene.render.filepath = png
-    bpy.ops.render.render(write_still=True)
+    # El icono es del Arma: un Actor no se muestra en el HUD. El render se arma igual si
+    # hay preview, para poder mirar el modelo sin abrir Blender.
+    png = None
+    if kind == 'arma' or options['preview'] is not None:
+        tint = color if color is not None else (1.0, 1.0, 1.0)
+        radius = 0.5 * math.sqrt(size.x ** 2 + size.y ** 2 + size.z ** 2)
+        light_accent(tint, 1.15)
+        # Un Actor se revisa desde arriba, que es donde el Jugador lo va a ver; el icono de
+        # un Arma se revisa de costado, que es como se muestra en el HUD.
+        view = options['view'] or ('top' if kind == 'actor' else 'icon')
+        setup_render(tint, icon, True, radius, view)
+    if kind == 'arma':
+        png = os.path.join(glb_dir, weapon + '.png')
+        bpy.context.scene.render.filepath = png
+        bpy.ops.render.render(write_still=True)
 
     if options['preview'] is not None:
         bpy.context.scene.render.film_transparent = False
@@ -217,25 +264,29 @@ def main():
     if os.path.exists(manifest_path):
         with open(manifest_path, 'r', encoding='utf-8') as handle:
             manifest = json.load(handle)
-    manifest.setdefault('armas', {})
-    manifest['armas'][weapon] = {
+    section = 'armas' if kind == 'arma' else 'actores'
+    manifest.setdefault(section, {})
+    entry = {
         'blend': rel(blend),
         'blendSha256': sha256(blend),
         'glb': rel(glb),
         'glbSha256': sha256(glb),
-        'png': rel(png),
-        'pngSha256': sha256(png),
-        'icon': icon,
-        'largo': round(size.x, 4),
+        'largo': round(max(size.x, size.y, size.z), 4),
         'materiales': roles,
-        'color': '#' + hex_color,
         'blender': bpy.app.version_string,
     }
+    if png is not None:
+        entry['png'] = rel(png)
+        entry['pngSha256'] = sha256(png)
+        entry['icon'] = icon
+    if color is not None:
+        entry['color'] = '#' + hex_color
+    manifest[section][weapon] = entry
     with open(manifest_path, 'w', encoding='utf-8') as handle:
         json.dump(manifest, handle, indent=2, sort_keys=True)
         handle.write('\n')
 
-    print('EXPORT_OK', weapon, rel(glb), rel(png))
+    print('EXPORT_OK', kind, weapon, rel(glb), rel(png) if png else 'sin icono')
     print('EXPORT_SIZE', round(size.x, 4), round(size.y, 4), round(size.z, 4), 'escala', round(scale, 4))
 
 

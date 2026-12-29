@@ -1,0 +1,19 @@
+{
+  "actores": {
+    "chaser": {
+      "blend": "art/blender/chaser.blend",
+      "blendSha256": "7fb60c6719dc1840ec561c82afd498c4a64242e0e99d31b88e2859aff2d15f02",
+      "blender": "5.3.1",
+      "color": "#ff8acb",
+      "glb": "public/models/actores/chaser.glb",
+      "glbSha256": "e9f9fcf1e28a1f5f7fe0b85fd3f5d76f7190c6587b6c8031cbe9356b188efffd",
+      "largo": 1.0,
+      "materiales": [
+        "accent",
+        "dark",
+        "plate",
+        "trim"
+      ]
+    }
+  }
+}

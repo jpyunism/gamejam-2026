@@ -515,6 +515,16 @@ export const TOUCH = {
   deadZone: 0.18,
   /** Radio del boton de disparo. */
   fireRadius: 44,
+  /** Diametro del boton de cambio de Arma: el pulgar derecho tiene que acertarle sin mirar. */
+  swapDiameter: 64,
+} as const;
+
+/**
+ * Interfaz. Debajo de este ancho el HUD se arma compacto aunque no haya dedo: una
+ * ventana angosta rompe igual que un telefono, y el armado es otro, no un estilo.
+ */
+export const HUD = {
+  compactMaxWidth: 720,
 } as const;
 
 /** Una Evolucion de Arma: transformacion exclusiva de un Arma del Loadout. */

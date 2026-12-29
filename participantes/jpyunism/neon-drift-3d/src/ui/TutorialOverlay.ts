@@ -5,11 +5,13 @@
  * conoce `game/` ni `systems/`. Es una pieza de DOM tonta que el Juego muestra
  * y actualiza cuando el Run avanza.
  *
- * Vive arriba al centro, entre las dos esquinas del HUD, y no bloquea el juego:
- * el contenedor no recibe puntero y solo el boton de cerrar lo hace.
+ * Vive arriba al centro en escritorio y abajo al centro en tactil, en el hueco que
+ * dejan los pulgares. No bloquea el juego: el contenedor no recibe puntero y solo
+ * el boton de cerrar lo hace.
  */
 
 import { el, mount, withId } from "./dom";
+import { TouchControls } from "./TouchControls";
 
 export interface TutorialGoals {
   move: boolean;
@@ -61,6 +63,7 @@ const STYLE = `
 
 /* El juego esconde capas con hidden, nunca con display. */
 #tutorial[hidden] { display: none !important; }
+
 
 #tutorial .nd-tutorial-kicker {
   margin: 0;
@@ -161,6 +164,38 @@ const STYLE = `
   }
 }
 
+/*
+ * Debajo del ancho de quiebre el HUD se arma compacto y el boton de Pausa se queda
+ * con el centro de arriba: ahi la tarjeta ya no entra. Baja al hueco de abajo, que
+ * en tactil no toca ningun pulgar y sin dedo queda por encima de los chips de teclas.
+ */
+@media (max-width: 720px) {
+  #tutorial {
+    top: auto;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: min(280px, 52vw);
+    font-size: 10px;
+  }
+
+  body:not([data-touch="true"]) #tutorial {
+    bottom: calc(52px + env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * En vertical sobra alto: la tarjeta se queda bajo el HUD, fuera del alcance del dedo.
+ * La regla repite el selector de "sin dedo" porque, si no, su bottom le gana y la
+ * tarjeta queda estirada entre los dos bordes.
+ */
+@media (orientation: portrait) and (max-width: 720px) {
+  #tutorial,
+  body:not([data-touch="true"]) #tutorial {
+    top: calc(124px + env(safe-area-inset-top));
+    bottom: auto;
+    width: min(300px, 78vw);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #tutorial { animation: none; }
 }
@@ -216,9 +251,14 @@ export class TutorialOverlay {
       return { row, state };
     };
 
-    const move = buildRow("move", "Muevete con WASD");
+    // En tactil el teclado no existe: los objetivos nombran el control que hay.
+    const touch = TouchControls.shouldMount();
+    const move = buildRow("move", touch ? "Muevete con el stick izquierdo" : "Muevete con WASD");
     const kills = buildRow("kills", "Mata 3 Enemigos");
-    const swap = buildRow("swap", "Cambia de arma con Q");
+    const swap = buildRow(
+      "swap",
+      touch ? "Cambia de Arma con el boton de al lado de FIRE" : "Cambia de arma con Q",
+    );
 
     root.append(close, kicker, list);
     mount(root);

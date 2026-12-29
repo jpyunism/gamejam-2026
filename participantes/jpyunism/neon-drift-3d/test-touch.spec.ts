@@ -1,6 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import type { CDPSession, Page } from "@playwright/test";
-import { readState } from "./test-helpers";
+import { hudReport, readState } from "./test-helpers";
 
 /*
  * Gate tactil: emula un telefono con touch real (CDP) y verifica la capa de
@@ -11,6 +11,9 @@ import { readState } from "./test-helpers";
 test.use({ ...devices["iPhone 13"], browserName: "chromium" });
 
 type Point = { x: number; y: number };
+
+/** El iPhone 13 emulado es portrait; el Port se juega en horizontal (y en vertical). */
+const LANDSCAPE = { width: 844, height: 390 } as const;
 
 const touchEvent = async (cdp: CDPSession, type: string, points: Point[]): Promise<void> => {
   await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : points });
@@ -38,11 +41,10 @@ const tap = async (page: Page, selector: string): Promise<void> => {
   await touchEvent(cdp, "touchEnd", []);
 };
 
-/** El iPhone 13 emulado es portrait; el Port se juega en horizontal. */
-const LANDSCAPE = { width: 844, height: 390 } as const;
 
 const bootTouch = async (page: Page): Promise<void> => {
-  // Sin esto la capa de rotacion tapa el canvas y ningun toque llega al juego.
+  // El iPhone 13 emulado es portrait; se prueba en horizontal, que es como se juega
+  // el Port en un telefono (vertical tambien se juega, y tiene su propio caso).
   await page.setViewportSize(LANDSCAPE);
   await page.goto("/?touch=1");
   await page.waitForFunction(() => window.__NEON_DRIFT_READY__ === true, null, { timeout: 30000 });
@@ -155,14 +157,55 @@ test("en tactil el stick derecho dispara solo y el boton DASH esquiva", async ({
   const after = await readState(page);
   expect(Math.hypot(after.playerX - before.playerX, after.playerZ - before.playerZ)).toBeGreaterThan(1.2);
 });
-test("en portrait la capa de rotacion tapa la pantalla", async ({ page }) => {
-  // El Port se juega en horizontal: en vertical hay que decirlo, no dejar el canvas roto.
+test("el HUD tactil deja libre el campo y no se come ningun control", async ({ page }) => {
+  await bootTouch(page);
+  const report = await hudReport(page);
+
+  /* Compacto, chico y sin pisar los pulgares: el reporte de iPhone fue justo esto. */
+  expect(report.variant).toBe("compact");
+  expect(report.overlaps).toEqual([]);
+  expect(report.smallTargets).toEqual([]);
+  expect(report.hudPercent).toBeLessThanOrEqual(25);
+  expect(report.center).toBe("CANVAS");
+
+  /* Los chips de teclado no existen en un telefono: tapaban DASH y el cambio de Arma. */
+  await expect(page.locator("#key-hints")).toBeHidden();
+  /* El estado de audio se consulta en Pausa: su boton ya no vive en el HUD tactil. */
+  await expect(page.locator("#hud-audio")).toBeHidden();
+});
+
+test("el cambio de Arma responde con el pulgar izquierdo apoyado", async ({ page }) => {
+  await bootTouch(page);
+  const cdp = await page.context().newCDPSession(page);
+  const thumb = { x: LANDSCAPE.width * 0.2, y: LANDSCAPE.height * 0.75 };
+  const swap = await center(page, "#touch-swap");
+  const before = await readState(page);
+
+  /* Dos dedos a la vez: el pulgar moviendo y el otro tocando el cambio de Arma. Ese
+     toque es el que en iOS no genera click, y por eso el boton escucha pointerdown. */
+  await touchEvent(cdp, "touchStart", [thumb, swap]);
+  await page.waitForTimeout(180);
+  const after = await readState(page);
+  await touchEvent(cdp, "touchEnd", []);
+
+  expect(after.activeWeapon).not.toBe(before.activeWeapon);
+  /* Y el toque del boton no abre el stick de apuntado. */
+  await expect(page.locator("#touch-stick-aim")).not.toHaveClass(/is-active/);
+});
+
+test("en portrait se juega: no hay aviso de giro y el HUD entra igual", async ({ page }) => {
+  /* El vertical es jugable (ADR 0024): se retiro la capa que pedia girar. */
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?touch=1");
   await page.waitForFunction(() => window.__NEON_DRIFT_READY__ === true, null, { timeout: 30000 });
-  await expect(page.locator("#rotate")).toBeVisible();
+  await page.evaluate(() => window.__NEON_DRIFT_DEBUG__?.start());
+  await page.waitForFunction(() => window.__NEON_DRIFT__?.alive === true, null, { timeout: 10000 });
 
-  // Y en horizontal se va sola.
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.locator("#rotate")).toBeHidden();
+  await expect(page.locator("#rotate")).toHaveCount(0);
+  await expect(page.locator("#touch")).toBeVisible();
+  const report = await hudReport(page);
+  expect(report.overlaps).toEqual([]);
+  expect(report.smallTargets).toEqual([]);
+  expect(report.hudPercent).toBeLessThanOrEqual(25);
+  expect(report.center).toBe("CANVAS");
 });

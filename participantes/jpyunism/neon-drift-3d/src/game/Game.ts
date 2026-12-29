@@ -46,7 +46,7 @@ import { Effects } from "../systems/Effects";
 import { EnemyProjectiles } from "../systems/EnemyProjectiles";
 import { clearPath, firstBlockedFraction } from "../systems/LineOfSight";
 import { applyElement, isBurning, isShocked, tickElement } from "../core/Elemental";
-import { COMBO } from "../core/Constants";
+import { COMBO, HUD } from "../core/Constants";
 import { separateEnemies } from "../systems/EnemySteering";
 import { Loot } from "../systems/Loot";
 import type { BlockerTest } from "../systems/Bullets";
@@ -285,7 +285,9 @@ export class Game {
   private lastShot: { pierce: number; bounce: number; knockback: number } | null = null;
   /** Avisos de aparicion en curso: la Oleada llega anunciada, no de sorpresa. */
   private readonly pendingSpawns: PendingSpawn[] = [];
-  private readonly hud: Hud;
+  private hud: Hud;
+  /** Armado actual del HUD: al cruzar el ancho de quiebre se rehace. */
+  private hudCompact = false;
   private readonly damageNumbers: DamageNumbers;
   private readonly enemyBars: EnemyBars;
   private readonly menuScene = new MenuScene();
@@ -397,10 +399,10 @@ export class Game {
     });
 
     this.input = new Input(this.renderer.domElement);
-    this.hud = new Hud({
-      onSwapWeapon: () => this.swapWeapon(),
-      onToggleMute: () => this.toggleMute(),
-    });
+    // El HUD sabe desde el arranque si la capa tactil va a existir: el armado compacto
+    // se construye asi, no se reacomoda despues (ADR 0024).
+    const touchLayer = TouchControls.shouldMount();
+    this.hud = this.buildHud(touchLayer);
     // Capa de impacto: los numeros de dano y las barras de vida se dibujan en pantalla,
     // no en el canvas, porque escalarlos con la camara los haria ilegibles.
     const hitLayer = document.createElement("div");
@@ -417,7 +419,7 @@ export class Game {
     this.gameOverOverlay = new GameOverOverlay(this.meta);
     this.shopOverlay = new ShopOverlay(this.meta);
     this.settingsOverlay = new SettingsOverlay(this.audio, this.controls);
-    if (TouchControls.shouldMount()) this.mountTouch();
+    if (touchLayer) this.mountTouch();
 
     this.enemyContext = {
       player: this.player.position,
@@ -506,7 +508,35 @@ export class Game {
     this.cameraRig.resize(width, height);
     this.menuScene.resize(width, height);
     this.renderLayer?.setSize(width, height);
+    // Cruzar el ancho de quiebre cambia el armado del HUD, no solo sus medidas.
+    if (this.wantsCompactHud() === this.hudCompact) return;
+    const previous = this.hud;
+    this.hud = this.buildHud(this.touch !== null);
+    previous.destroy();
+    this.hud.update(this.state.snapshot());
   };
+
+  /** Debajo del ancho de quiebre el HUD se arma compacto aunque no haya dedo. */
+  private wantsCompactHud(): boolean {
+    return this.touch !== null || viewportSize().width < HUD.compactMaxWidth;
+  }
+
+  /**
+   * Arma el HUD para el ancho y el dedo actuales. El compacto es otra estructura de
+   * DOM, no un juego de estilos: por eso se construye, y se rehace si el ancho cruza.
+   */
+  private buildHud(touchLayer: boolean): Hud {
+    this.hudCompact = this.wantsCompactHud();
+    const hud = new Hud(
+      {
+        onSwapWeapon: () => this.swapWeapon(),
+        onToggleMute: () => this.toggleMute(),
+      },
+      { compact: this.hudCompact, touch: touchLayer },
+    );
+    hud.setAudio(this.audio.isMuted);
+    return hud;
+  }
 
   // ---------------------------------------------------------------- bucle
 
@@ -624,7 +654,21 @@ export class Game {
     this.updateTutorial();
     this.updateThreats();
     this.touch?.setDashCooling(this.time < this.dashReadyAt);
+    this.syncTouchArms();
     this.syncHudState();
+  }
+
+  /**
+   * Los dos botones de movilidad del pulgar derecho: la Esquiva se apaga mientras
+   * enfria y el cambio de Arma muestra que Arma entra con su anillo de Relevo. Sin
+   * esto, el HUD tactil pierde las dos unicas esperas que el jugador necesita ver.
+   */
+  private syncTouchArms(): void {
+    const touch = this.touch;
+    if (touch === null) return;
+    const next = this.arsenal.weapons[this.arsenal.activeIndex === 0 ? 1 : 0];
+    touch.setSwapTarget(next.id);
+    touch.setSwapCooldown(Math.max(0, this.hotSwapReadyAt - this.time), COMBO.hotSwapCooldown);
   }
 
   private syncHudState(): void {
@@ -1525,7 +1569,8 @@ export class Game {
     this.tutorialSwapped = false;
     this.tutorialShown = !this.controls.current.tutorialDone;
     if (this.tutorialShown) this.tutorial.show();
-    if (this.controls.showHints) this.keyHints.show();
+    // En tactil los chips de teclado sobran: WASD y Q no existen con dedos.
+    if (this.controls.showHints && this.touch === null) this.keyHints.show();
     else this.keyHints.hide();
     this.threats.setEnabled(this.controls.current.threatArrows);
     this.tempShield = false;

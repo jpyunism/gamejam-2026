@@ -1,4 +1,5 @@
 import "./ui.css";
+import "./modals.css";
 import { el, mount, refreshScreen, registerScreenLayer, stack, withId } from "./dom";
 
 /** Prioridad de la capa: debajo del level-up, arriba del menu. */
@@ -12,9 +13,11 @@ export interface PauseActions {
 }
 
 /**
- * Panel de pausa: reanudar, volver al menu o abrir ajustes. No escucha teclas
- * propias porque ESC lo maneja Game (es el mismo atajo que pausa el Run);
- * duplicarlo aca reanudaria dos veces.
+ * Panel de pausa con la composicion del original: titulo, la linea que recuerda que ESC
+ * sigue, y tres salidas — Continuar, Ajustes y Menu. Ajustes NO se abre solo: en el
+ * original la pausa abria la configuracion encima y no habia forma de solo parar.
+ * No escucha teclas propias porque ESC lo maneja Game (es el mismo atajo que pausa el
+ * Run); duplicarlo aca reanudaria dos veces.
  */
 export class PauseOverlay {
   private readonly root: HTMLElement;
@@ -26,7 +29,7 @@ export class PauseOverlay {
 
     const resume = withId("button", "pause-resume", "nd-button nd-button--primary");
     resume.type = "button";
-    resume.textContent = "Reanudar";
+    resume.textContent = "Continuar";
     resume.addEventListener("click", () => this.actions?.resume());
 
     const settings = withId("button", "pause-settings", "nd-button");
@@ -36,13 +39,13 @@ export class PauseOverlay {
 
     const menu = withId("button", "pause-menu", "nd-button nd-button--ghost");
     menu.type = "button";
-    menu.textContent = "Volver al menu";
+    menu.textContent = "Menú";
     menu.addEventListener("click", () => this.actions?.menu());
 
     const panel = stack(
       "overlay-panel pause-panel",
-      el("h2", "overlay-title", "Pausa"),
-      el("p", "overlay-hint", "ESC reanuda el Run"),
+      el("h2", "pause-title", "Pausa"),
+      el("p", "pause-subtitle", "ESC o Continuar para seguir"),
       stack("pause-actions", resume, settings, menu),
     );
     root.append(panel);

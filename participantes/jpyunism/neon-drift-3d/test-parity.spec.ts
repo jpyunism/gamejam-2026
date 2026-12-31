@@ -88,6 +88,34 @@ test("la Experiencia abre el level-up y la opcion elegida se aplica", async ({ p
   expect(after.levelingUp).toBe(false);
 });
 
+test("ESC descarta la mejora sin trabar el Run", async ({ page }) => {
+  await startRun(page);
+
+  await page.evaluate(() => window.__NEON_DRIFT_DEBUG__?.forceLevelUp());
+  await expect(page.locator("#levelup")).toBeVisible();
+  const before = await readState(page);
+  expect(before.levelingUp).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#levelup")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.body.dataset.screen ?? "run"))
+    .toBe("run");
+
+  const after = await readState(page);
+  // Cerrar el nivel igual que una eleccion evita que la siguiente baja lo reabra...
+  expect(after.levelingUp).toBe(false);
+  expect(after.level).toBeGreaterThan(before.level);
+  // ...y descartar no compra rango: la Mejora sigue en cero.
+  expect(await page.evaluate(() => window.__NEON_DRIFT_DEBUG__?.ranks() ?? [])).toEqual([]);
+  // El bucle vuelve a correr: el reloj del Run avanza despues de la pantalla.
+  await page.waitForFunction(
+    (start) => (window.__NEON_DRIFT__?.elapsed ?? start) > start,
+    before.elapsed,
+    { timeout: 5000 },
+  );
+});
+
 test("el Escudo absorbe antes que la vida y respeta los i-frames", async ({ page }) => {
   await startRun(page);
 

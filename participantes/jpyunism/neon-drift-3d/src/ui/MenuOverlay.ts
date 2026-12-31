@@ -2,21 +2,27 @@
  * Menu principal: la capa DOM de la Armeria orbital (ADR 0020).
  *
  * La escena 3D dibuja los Pedestales y la nave; esta capa pone encima los hotspots
- * que se clickean, la ficha del Arma enfocada, los dos slots del Loadout y la barra
+ * que se clickean, la carta del Arma enfocada, los dos slots del Loadout y la barra
  * de acciones. La seleccion tiene una sola fuente de verdad —los dos slots— asi que
  * el click en 3D, el numero del teclado y el boton de equipar escriben lo mismo.
+ *
+ * La piel es la del juego 2D original (ver el bloque «Piel Neon Drift 2D» de
+ * ui.css): lockup de marca con el titulo en tres capas, carta de Arma con glifo y
+ * tres barras, slots con el chrome del HUD y pie de acciones. Las medidas salen
+ * de docs/ui-replicacion/inventario-medido.md del proyecto 2D.
  */
 import "./ui.css";
 import "./menu.css";
 import { DEFAULT_LOADOUT, WEAPON_ORDER, WEAPONS } from "../core/Constants";
 import type { WeaponId } from "../core/Constants";
 import { viewportSize } from "../core/viewport";
-import { weaponPower, weaponPowerLabel } from "../weapons/dps";
+import { weaponDps, weaponPowerLabel } from "../weapons/dps";
 import { getLang, LANGS, onLangChange, setLang, t } from "./i18n";
 import type { Lang } from "./i18n";
 import { META_CHANGED_EVENT } from "./dom";
 import type { MetaProgress } from "../store/MetaProgress";
 import { el, mount, ownKeys, refreshScreen, registerScreenLayer, setText, stack, withId } from "./dom";
+import { weaponGlyph } from "./weaponGlyph";
 import type { MenuScene } from "./MenuScene";
 
 /** Prioridad de la capa: el menu queda debajo de cualquier otra pantalla. */
@@ -35,7 +41,9 @@ const ROLE: Record<WeaponId, string> = {
 const MAX_DAMAGE = Math.max(...WEAPON_ORDER.map((id) => WEAPONS[id].damage));
 const MAX_COOLDOWN = Math.max(...WEAPON_ORDER.map((id) => WEAPONS[id].cooldown));
 const MAX_RANGE = Math.max(...WEAPON_ORDER.map((id) => WEAPONS[id].range));
-const MAX_POWER = Math.max(...WEAPON_ORDER.map((id) => weaponPower(id)));
+
+/** Las tres filas de la carta, en el orden en que las dibuja el original. */
+const STAT_ROWS = ["damage", "cadence", "range"] as const;
 
 interface StatRow {
   key: string;
@@ -58,10 +66,15 @@ export class MenuOverlay {
   private readonly records: HTMLElement;
   private readonly subtitle: HTMLElement;
   private readonly hint: HTMLElement;
+  private readonly kicker: HTMLElement;
   private readonly eyebrow: HTMLElement;
+  private readonly glyphBox: HTMLElement;
   private readonly weaponName: HTMLElement;
   private readonly weaponRole: HTMLElement;
   private readonly weaponBlurb: HTMLElement;
+  private readonly dpsValue: HTMLElement;
+  private readonly dpsTail: HTMLElement;
+  private readonly dpsLabel: HTMLElement;
   private readonly demoTitle: HTMLElement;
   private readonly demoBody: HTMLElement;
   private readonly lock: HTMLElement;
@@ -74,6 +87,8 @@ export class MenuOverlay {
   private readonly startText: HTMLElement;
   private active: 0 | 1 = 0;
   private focused: WeaponId = WEAPON_ORDER[0];
+  /** Arma que la carta esta mostrando: el glifo solo se reconstruye si cambia. */
+  private painted: WeaponId | null = null;
   private onStart: ((loadout: [WeaponId, WeaponId]) => void) | null = null;
   private onSettings: (() => void) | null = null;
   private onShop: (() => void) | null = null;
@@ -86,9 +101,21 @@ export class MenuOverlay {
     const root = withId("div", "menu", "overlay overlay--menu");
     root.hidden = true;
 
+    // --- lockup de marca: kicker, titulo en tres capas, regla y subtitulo ---
+    const kicker = el("p", "menu-kicker");
+    const title = el("h1", "menu-title");
+    for (const layer of ["magenta", "cyan", "core"] as const) {
+      const copy = el("span", "menu-title-layer menu-title-layer--" + layer, "NEON DRIFT");
+      if (layer !== "core") copy.setAttribute("aria-hidden", "true");
+      title.append(copy);
+    }
+    const rule = el("div", "menu-rule");
+    rule.setAttribute("aria-hidden", "true");
     const subtitle = el("p", "menu-subtitle");
+    // La instruccion de teclado va debajo de los Pedestales: entre el subtitulo y el
+    // diorama no entra sin pisar la nave, y ahi abajo ocupa el hueco libre del pie.
     const hint = el("p", "menu-hint");
-    const brand = stack("menu-brand", el("h1", "menu-title", "Neon Drift"), subtitle, hint);
+    const brand = stack("menu-brand", kicker, title, rule, subtitle);
 
     // --- hotspots sobre los Pedestales ---
     const hotspots = el("div", "menu-hotspots");
@@ -117,35 +144,49 @@ export class MenuOverlay {
       hotspots.append(button);
     }
 
-    // --- panel de detalle ---
-    const eyebrow = el("p", "menu-eyebrow");
+    // --- carta del Arma enfocada ---
+    const eyebrow = el("p", "menu-card-kicker");
+    const glyphBox = el("div", "menu-card-icon");
     const weaponName = el("h2", "menu-weapon");
+    const dpsLabel = el("span", "menu-dps-label");
+    const dpsValue = el("span", "menu-dps-value");
+    const dpsTail = el("span", "menu-dps-label");
+    const dps = stack("menu-dps", dpsLabel, dpsValue, dpsTail);
     const weaponRole = el("p", "menu-role");
     const weaponBlurb = el("p", "menu-blurb");
     const stats = el("div", "menu-stats");
-    for (const key of ["damage", "cadence", "range", "power"]) {
-      const value = el("span", "menu-stat-value");
-      const fill = el("i");
-      const meter = el("div", "menu-meter");
-      meter.append(fill);
+    for (const key of STAT_ROWS) {
       const label = el("span", "menu-stat-label");
-      const row = stack("menu-stat", stack("menu-stat-top", label, value), meter);
+      const value = el("span", "menu-stat-value");
+      const fill = el("i", "menu-bar-fill");
+      const bar = el("div", "menu-bar");
+      bar.append(fill);
+      const row = stack("menu-stat", label, bar, value);
       this.rows.push({ key, label, value, fill });
       stats.append(row);
     }
+    const face = stack("menu-card__face", eyebrow, glyphBox, weaponName, dps, weaponRole, weaponBlurb, stats);
+    const card = stack("menu-card-frame", stack("menu-card", face));
+
     const demoTitle = el("strong");
     const demoBody = el("span");
     const demo = stack("menu-demo", el("span", "menu-demo-key", "▷"), stack("menu-demo-copy", demoTitle, demoBody));
     const lock = el("div", "menu-lock");
+
+    // --- slots A/B con el chrome del HUD original ---
     const slotNames: HTMLElement[] = [];
     const slotButtons: HTMLButtonElement[] = [];
     const slotsRow = el("div", "menu-slots");
     for (let index = 0; index < 2; index++) {
       const key = el("span", "menu-slot-key");
+      const keyLabel = el("span", "menu-slot-label");
+      const state = el("span", "menu-slot-state");
       const name = el("span", "menu-slot-name");
       const button = withId("button", "menu-slot-" + (index === 0 ? "a" : "b"), "menu-slot");
       button.type = "button";
-      button.append(key, name);
+      key.append(keyLabel, state);
+      const slotFace = stack("menu-slot-face", key, name);
+      button.append(slotFace);
       button.addEventListener("click", () => this.setActive(index === 0 ? 0 : 1));
       slotNames.push(name);
       slotButtons.push(button);
@@ -154,20 +195,10 @@ export class MenuOverlay {
     const equip = withId("button", "menu-equip", "menu-equip");
     equip.type = "button";
     equip.addEventListener("click", () => this.equip(this.focused));
-    const panel = stack(
-      "menu-panel",
-      eyebrow,
-      weaponName,
-      weaponRole,
-      weaponBlurb,
-      stats,
-      demo,
-      lock,
-      slotsRow,
-      equip,
-    );
 
-    // --- barra de acciones ---
+    const ficha = stack("menu-ficha", card, demo, lock, slotsRow, equip);
+
+    // --- barra de acciones: el pie del original ---
     const coins = withId("strong", "menu-coins-value", "menu-coins-value");
     const coinsLabel = el("span", "menu-coins-label");
     const records = withId("p", "menu-records", "menu-records");
@@ -200,13 +231,13 @@ export class MenuOverlay {
     const actions = stack("menu-actions", audioHint, lang, settings, shop, start);
     const actionbar = stack(
       "menu-actionbar",
-      stack("menu-coins", coinsLabel, coins),
+      stack("menu-coins", coins, coinsLabel),
       records,
       el("div", "menu-spacer"),
       actions,
     );
 
-    root.append(stack("menu-shell", brand, hotspots, panel, actionbar));
+    root.append(stack("menu-shell", brand, hotspots, hint, ficha, actionbar));
     mount(root);
     registerScreenLayer("menu", "menu", LAYER_PRIORITY);
 
@@ -214,10 +245,15 @@ export class MenuOverlay {
     this.audioHint = audioHint;
     this.subtitle = subtitle;
     this.hint = hint;
+    this.kicker = kicker;
     this.eyebrow = eyebrow;
+    this.glyphBox = glyphBox;
     this.weaponName = weaponName;
     this.weaponRole = weaponRole;
     this.weaponBlurb = weaponBlurb;
+    this.dpsValue = dpsValue;
+    this.dpsTail = dpsTail;
+    this.dpsLabel = dpsLabel;
     this.demoTitle = demoTitle;
     this.demoBody = demoBody;
     this.lock = lock;
@@ -308,7 +344,7 @@ export class MenuOverlay {
     }
   }
 
-  /** Enfoca un Arma: cambia la ficha y enciende su Pedestal. */
+  /** Enfoca un Arma: cambia la carta y enciende su Pedestal. */
   focus(id: WeaponId): void {
     this.focused = id;
     this.scene.focus(id);
@@ -361,7 +397,10 @@ export class MenuOverlay {
         total: WEAPON_ORDER.length,
       }),
     );
+    this.syncGlyph();
     setText(this.weaponName, weapon.name);
+    setText(this.dpsValue, String(Math.round(weaponDps(this.focused))));
+    setText(this.dpsTail, " · " + t("menu.card.cad") + " " + weapon.cooldown.toFixed(2) + "s");
     setText(this.weaponRole, t(ROLE[this.focused]));
     setText(this.weaponBlurb, t("menu.weapon." + this.focused + ".blurb"));
     setText(this.demoTitle, t("menu.demo.title"));
@@ -372,7 +411,6 @@ export class MenuOverlay {
       damage: { value: String(weapon.damage), percent: (weapon.damage / MAX_DAMAGE) * 100 },
       cadence: { value: weapon.cooldown.toFixed(2) + " s", percent: (1 - weapon.cooldown / MAX_COOLDOWN) * 100 },
       range: { value: weapon.range.toFixed(1) + " m", percent: (weapon.range / MAX_RANGE) * 100 },
-      power: { value: weaponPowerLabel(this.focused), percent: (weaponPower(this.focused) / MAX_POWER) * 100 },
     };
     for (const row of this.rows) {
       setText(row.label, t("menu.stat." + row.key));
@@ -396,11 +434,11 @@ export class MenuOverlay {
     for (const index of [0, 1] as const) {
       const button = this.slotButtons[index];
       const name = this.slotNames[index];
-      const key = button.querySelector(".menu-slot-key");
-      if (key !== null) {
-        const label = index === 0 ? t("menu.slot.a") : t("menu.slot.b");
-        setText(key as HTMLElement, this.active === index ? label + " · " + t("menu.slot.active") : label);
-      }
+      const keyLabel = button.querySelector(".menu-slot-label");
+      const state = button.querySelector(".menu-slot-state");
+      const label = index === 0 ? t("menu.slot.a") : t("menu.slot.b");
+      if (keyLabel !== null) setText(keyLabel as HTMLElement, label);
+      if (state !== null) setText(state as HTMLElement, this.active === index ? " · " + t("menu.slot.active") : "");
       setText(name, WEAPONS[this.slots[index]].name);
       button.classList.toggle("is-active", this.active === index);
       button.setAttribute("aria-pressed", this.active === index ? "true" : "false");
@@ -409,6 +447,13 @@ export class MenuOverlay {
     setText(this.equipButton, t("menu.equip", { slot: this.active === 0 ? t("menu.slot.a") : t("menu.slot.b") }));
     setText(this.coins, String(this.meta.coins));
     this.syncRecords();
+  }
+
+  /** El glifo de la carta solo se rehace cuando cambia el Arma enfocada. */
+  private syncGlyph(): void {
+    if (this.painted === this.focused) return;
+    this.painted = this.focused;
+    this.glyphBox.replaceChildren(weaponGlyph(this.focused));
   }
 
   /** Pie de records: la cuenta, no la partida. */
@@ -431,8 +476,10 @@ export class MenuOverlay {
 
   /** Relee el catalogo cuando cambia el idioma: no hay texto escrito a mano. */
   private applyLang(): void {
+    setText(this.kicker, t("menu.kicker"));
     setText(this.subtitle, t("menu.subtitle"));
     setText(this.hint, t("menu.hint"));
+    setText(this.dpsLabel, t("menu.card.dps") + " ");
     setText(this.coinsLabel, t("menu.coins"));
     setText(this.settingsText, t("menu.actions.settings"));
     setText(this.shopText, t("menu.actions.shop"));

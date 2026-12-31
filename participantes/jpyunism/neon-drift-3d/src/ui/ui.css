@@ -880,6 +880,171 @@ body[data-touch="true"]:not([data-screen="run"]) #touch { display: none; }
   pointer-events: none;
 }
 
+/* =====================================================================
+ * Piel Neon Drift 2D
+ *
+ * Reproduce el lenguaje visual del juego original (el 2D desplegado en
+ * neon-drift-jpyunism.vercel.app) sobre la interfaz de este port: misma
+ * paleta, mismas familias, mismo chrome de panel fino con glow.
+ *
+ * Los nombres de las variables son los que ya usaba la interfaz, asi que
+ * cambiar los valores alcanza para repintar las 106 referencias. Lo que
+ * queda abajo son los remates: tipografia por rol, paneles y botones.
+ * ===================================================================== */
+
+:root {
+  --nd-bg: #07030f;
+  --nd-surface: #12082a;
+  --nd-panel: #0a0426;
+  --nd-cyan: #00f0ff;
+  --nd-magenta: #ff2bd6;
+  --nd-accent: #00f0ff;
+  --nd-gold: #ffe14d;
+  --nd-amber: #ffb454;
+  --nd-ink: #f1fbff;
+  --nd-dim: #a394c9;
+  --nd-line: rgba(0, 240, 255, 0.28);
+  --nd-line-strong: #00f0ff;
+  --nd-glow: 0 0 12px rgba(0, 240, 255, 0.42), 0 0 30px rgba(0, 240, 255, 0.14);
+  --nd-glow-soft: 0 0 10px rgba(0, 240, 255, 0.22);
+  --nd-danger: #ff4d6b;
+  --nd-success: #00ff9d;
+  --nd-font: "Rajdhani", "Chakra Petch", ui-monospace, monospace;
+  --nd-title: "Orbitron", "Rajdhani", monospace;
+  --nd-mono: "Share Tech Mono", ui-monospace, monospace;
+  --nd-fast: 120ms;
+}
+
+/* Tipografia por rol: el original usa Orbitron solo en lo que manda, mono en
+   las etiquetas y Rajdhani en todo lo que se lee. */
+#ui .menu-brand,
+#ui .hud-number,
+#ui .gameover-value,
+#ui .overlay h1,
+#ui .overlay h2 {
+  font-family: var(--nd-title);
+  letter-spacing: 0.08em;
+}
+
+#ui .hud-label,
+#ui .menu-eyebrow,
+#ui .menu-stat-top,
+#ui .menu-slot-key,
+#ui .gameover-label,
+#ui .menu-coins-label {
+  font-family: var(--nd-mono);
+  letter-spacing: 0.16em;
+}
+
+/* El titulo del menu, con el cromatismo del original: magenta a la izquierda,
+   cian a la derecha y relleno casi blanco con glow. */
+#ui .menu-brand {
+  font-weight: 900;
+  color: #f3feff;
+  text-shadow:
+    -3px 0 0 rgba(255, 43, 214, 0.85),
+    3px 0 0 rgba(0, 240, 255, 0.85),
+    0 0 26px rgba(0, 240, 255, 0.55);
+}
+
+/* Paneles: el chrome del original es un plato oscuro con borde de 2 px y un
+   glow de dos strokes. Sin radios: el corte en angulo llega por pantalla. */
+#ui .hud-panel,
+#ui .menu-panel,
+#ui .menu-demo,
+#ui .menu-slot,
+#ui .gameover-stats {
+  background: color-mix(in srgb, var(--nd-panel) 82%, transparent);
+  border: 2px solid var(--nd-line);
+  border-radius: 0;
+  box-shadow: var(--nd-glow-soft);
+}
+
+#ui .menu-panel {
+  border-color: var(--nd-line-strong);
+  box-shadow: var(--nd-glow);
+}
+
+/* Botones: rectangulares, mayusculas, con el mismo tracking que el original. */
+#ui button {
+  border-radius: 0;
+  font-family: var(--nd-title);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  min-height: 44px;
+}
+
+#ui .menu-equip,
+#ui .menu-lang-button,
+#ui .menu-actions button,
+#ui #menu-start {
+  background: rgba(18, 8, 42, 0.92);
+  border: 2px solid var(--nd-line);
+  color: var(--nd-ink);
+}
+
+#ui .menu-equip:hover,
+#ui .menu-actions button:hover,
+#ui #menu-start:hover {
+  border-color: var(--nd-accent);
+  box-shadow: var(--nd-glow-soft);
+}
+
+/* El boton primario del original es un degradado cian -> violeta con tinta oscura. */
+#ui #menu-start {
+  color: #05020c;
+  border-color: transparent;
+  background: linear-gradient(100deg, #00f0ff 0%, #b06bff 55%, #d08cff 100%);
+  font-weight: 700;
+}
+
+/* Barras: pista oscura, relleno solido y el glow del original. */
+#ui .hud-bar,
+#ui .menu-meter {
+  background: rgba(34, 10, 46, 0.9);
+  border: 1px solid rgba(0, 240, 255, 0.22);
+  border-radius: 0;
+  height: 8px;
+}
+
+#ui .hud-bar--thin {
+  height: 4px;
+}
+
+#ui .hud-fill--hp {
+  background: linear-gradient(90deg, #ff2bd6, #ff5f7a, #ffe14d);
+  box-shadow: 0 0 10px rgba(255, 43, 214, 0.55);
+}
+
+#ui .hud-fill--shield {
+  background: linear-gradient(90deg, #00c2ff, #00f0ff);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+}
+
+#ui .hud-fill--xp {
+  background: #00f0ff;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+}
+
+#ui .menu-meter i {
+  background: linear-gradient(90deg, #00c2ff, #00f0ff);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+}
+
+/* La barra de acciones pasa a ser el pie del original: fila fina, sin radio. */
+#ui .menu-actionbar {
+  border-top: 1px solid var(--nd-line);
+  background: linear-gradient(180deg, rgba(7, 3, 15, 0.6), rgba(7, 3, 15, 0.92));
+}
+
+#ui .menu-hotspot-label,
+#ui .menu-hotspot-meta {
+  font-family: var(--nd-mono);
+  letter-spacing: 0.14em;
+}
+
+
 /* Esquivar arriba del cambio de Arma: el pulgar derecho no se mueve de su columna. */
 #touch-dash {
   right: calc(12px + 2 * var(--nd-fire) + 10px + env(safe-area-inset-right));
@@ -1189,4 +1354,14 @@ body[data-touch="true"]:not([data-screen="run"]) #touch { display: none; }
   .overlay { padding: 10px; }
   .overlay-panel { width: 100%; }
   .menu-weapons { grid-template-columns: 1fr 1fr; }
+}
+
+/*
+ * En retrato la ficha es una hoja continua pegada al pie. Sin placa, el sol del fondo
+ * se cuela por los pocos pixeles que separan los bloques y se lee como un recorte suelto.
+ */
+@media (max-aspect-ratio: 1/1) {
+  #ui .overlay.overlay--menu .menu-ficha {
+    background: rgba(7, 3, 15, 0.94);
+  }
 }

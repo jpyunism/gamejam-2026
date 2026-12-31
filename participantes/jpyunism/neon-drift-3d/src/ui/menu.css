@@ -1,6 +1,26 @@
+/* La carta y el slot del Arma usan tokens que el bloque «Piel Neon Drift 2D» de
+   ui.css no traia (ese bloque se quedo en paleta y chrome de panel). Se declaran
+   aca con los valores medidos del original: son la unica parte de la interfaz que
+   los usa. */
+:root {
+  --nd-text: #f1fbff;
+  --nd-label: #7d6db0;
+  --nd-text-cyan: #9fe9ff;
+  --nd-text-soft: #a9a0c9;
+  --nd-card: #160a30;
+  --nd-card-low: #0a041a;
+  --nd-card-selected: #0a2a42;
+  --nd-card-border: #3c1f7a;
+  --nd-track: #241242;
+}
+
+
 /* ------------------------------------------------------------- Menu ---- */
 /* La capa del Menu no es un panel centrado: la escena 3D ocupa la pantalla y el DOM
-   se reparte en marca, panel de detalle y barra de acciones. */
+   se reparte en lockup de marca, carta del Arma y pie de acciones. Las medidas son
+   las del juego 2D original (1280x720, docs/ui-replicacion/inventario-medido.md):
+   titulo de 96 px en tres capas, regla de 520x2, carta de 17 px y barras de 120 px,
+   slots de 152x72. */
 
 .overlay.overlay--menu {
   display: block;
@@ -13,27 +33,133 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  grid-template-rows: auto 1fr auto;
+  /* La columna de la ficha nunca invade el 65% del ancho donde la escena encuadra el
+     arco: si se pasa, el hotspot del quinto Pedestal cae debajo de la carta. */
+  grid-template-columns: minmax(0, 1fr) clamp(260px, calc(34vw - 24px), 348px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "brand panel"
     "scene panel"
     "actions actions";
-  gap: 12px 20px;
-  padding: 26px;
+  gap: 10px 22px;
+  padding: 20px 24px 16px;
 }
 
-/* --- marca --- */
-.menu-brand { grid-area: brand; pointer-events: none; }
-.menu-title { margin: 0; font-size: clamp(30px, 4.6vw, 52px); }
-.menu-subtitle { margin: 8px 0 0; }
+/* --- lockup de marca: kicker, titulo en tres capas, regla y subtitulo --- */
+.menu-brand {
+  grid-area: brand;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  pointer-events: none;
+}
 
-.menu-hint {
+.menu-kicker {
+  margin: 0;
+  font-family: var(--nd-title);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--nd-magenta);
+  text-shadow: 0 0 12px rgba(255, 43, 214, 0.7);
+  white-space: nowrap;
+}
+
+/* Tres copias apiladas: magenta 4 px a la izquierda, cian 4 px a la derecha y el
+   relleno casi blanco encima. El texto de las capas de color es decorativo. */
+.menu-title {
+  display: grid;
+  place-items: center;
+  margin: 4px 0 0;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  color: inherit;
+}
+
+.menu-title-layer {
+  grid-area: 1 / 1;
+  font-family: var(--nd-title);
+  font-size: clamp(30px, 7.5vw, 96px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.menu-title-layer--magenta {
+  color: var(--nd-magenta);
+  opacity: 0.55;
+  transform: translateX(-4px);
+}
+
+.menu-title-layer--cyan {
+  color: var(--nd-accent);
+  opacity: 0.5;
+  transform: translateX(4px);
+}
+
+/* Opacidad < 1 asciende las copias de color a su propia capa: el relleno blanco
+   necesita z-index propio para pintarse arriba. */
+.menu-title-layer--core {
+  position: relative;
+  z-index: 2;
+  color: #f3feff;
+  text-shadow:
+    0 0 28px rgba(0, 240, 255, 0.7),
+    0 0 10px rgba(0, 240, 255, 0.45);
+}
+
+.menu-rule {
+  width: min(520px, 100%);
+  height: 2px;
+  margin: 8px 0 0;
+  background: linear-gradient(90deg, var(--nd-magenta) 0%, var(--nd-accent) 50%, var(--nd-magenta) 100%);
+  box-shadow: 0 0 12px rgba(255, 43, 214, 0.45);
+}
+
+.menu-subtitle {
   margin: 12px 0 0;
-  font-size: 9px;
+  font-family: var(--nd-font);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+  text-shadow: none;
+}
+
+/* La instruccion viva cierra la franja del diorama: en el original es el
+   «ELIGE 2 ARMAS» sobre las tarjetas; aca las tarjetas son los Pedestales, asi que va
+   debajo. El texto no lleva el cromatismo del titulo: sin text-shadow propio se
+   dibujaba tres veces con la sombra heredada del lockup. */
+.menu-hint {
+  grid-area: scene;
+  align-self: end;
+  justify-self: center;
+  margin: 0 0 4px;
+  /* Sobre el sol del diorama (1280x800) el oro no se lee: una placa tenue del
+     fondo lo despega, como el cartel de la razon del original. */
+  padding: 4px 12px;
+  background: color-mix(in srgb, var(--nd-bg) 70%, transparent);
+  font-family: var(--nd-title);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(127, 168, 184, 0.85);
+  text-align: center;
+  color: var(--nd-gold);
+  text-shadow: 0 0 10px rgba(255, 225, 77, 0.45);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* --- hotspots sobre los Pedestales --- */
@@ -56,13 +182,17 @@
   transition: background 140ms ease;
 }
 
-.menu-hotspot:hover { background: radial-gradient(circle, rgba(57, 230, 255, 0.12), transparent 70%); }
+.menu-hotspot:hover { background: radial-gradient(circle, rgba(0, 240, 255, 0.12), transparent 70%); }
 .menu-hotspot:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 4px; }
 
 .menu-hotspot-label {
   transform: translateY(38px);
+  /* El sol del diorama pasa justo por detras de las etiquetas: la placa tenue las
+     despega sin tapar el Pedestal. */
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--nd-bg) 62%, transparent);
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--nd-dim);
@@ -70,8 +200,8 @@
 }
 
 .menu-hotspot.is-focused .menu-hotspot-label {
-  color: var(--nd-cyan);
-  text-shadow: 0 0 12px rgba(57, 230, 255, 0.7);
+  color: var(--nd-accent);
+  text-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
 }
 
 /* La ficha del hotspot no se ve: existe para lectores de pantalla y para el gate. */
@@ -84,97 +214,317 @@
   white-space: nowrap;
 }
 
-/* --- panel de detalle --- */
-.menu-panel {
+/* --- ficha: la carta del Arma enfocada + los dos slots y EQUIP --- */
+.menu-ficha {
   grid-area: panel;
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 18px;
-  overflow: auto;
+  /* La columna llega al pie de la accion bar: el aire sobrante se reparte entre
+     bloques en vez de quedar como un hueco unico entre la ficha y los slots. */
+  justify-content: space-between;
+  min-height: 0;
   pointer-events: auto;
-  background: linear-gradient(180deg, rgba(9, 11, 18, 0.96), rgba(9, 11, 18, 0.9));
-  border: 1px solid rgba(57, 230, 255, 0.22);
-  border-radius: 6px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), inset 0 0 50px rgba(57, 230, 255, 0.05);
 }
 
-.menu-eyebrow { margin: 0; font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--nd-magenta); }
-.menu-weapon { margin: 0; font-size: 27px; letter-spacing: 0.13em; text-transform: uppercase; color: #ffffff; text-shadow: 0 0 16px rgba(57, 230, 255, 0.55); }
-.menu-role { margin: 0; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--nd-accent); }
-.menu-blurb { margin: 0 0 4px; font-size: 11px; line-height: 1.5; color: var(--nd-dim); }
-
-.menu-stats { display: flex; flex-direction: column; gap: 8px; }
-.menu-stat { display: flex; flex-direction: column; gap: 5px; }
-.menu-stat-top { display: flex; justify-content: space-between; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--nd-dim); }
-.menu-meter { height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; overflow: hidden; }
-.menu-meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--nd-cyan), var(--nd-accent)); box-shadow: 0 0 12px rgba(57, 230, 255, 0.7); }
-
-.menu-demo {
-  margin-top: auto;
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  padding: 9px 10px;
-  border: 1px solid rgba(57, 230, 255, 0.2);
-  border-radius: 4px;
-  background: rgba(57, 230, 255, 0.05);
-}
-.menu-demo-key { color: var(--nd-cyan); font-size: 13px; line-height: 1; }
-.menu-demo strong { display: block; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; }
-.menu-demo span { font-size: 10px; line-height: 1.45; color: var(--nd-dim); }
-
-.menu-lock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(255, 62, 200, 0.8);
-  border: 1px dashed rgba(255, 62, 200, 0.4);
-  border-radius: 4px;
+/* El glow viaja en el marco: un filter y un clip-path en el mismo elemento
+   recortarian la sombra junto con la forma. */
+.menu-card-frame {
+  filter:
+    drop-shadow(0 0 2px rgba(0, 240, 255, 0.5))
+    drop-shadow(0 0 14px rgba(0, 240, 255, 0.28));
 }
 
-.menu-slots { display: flex; gap: 8px; }
+/* Plato de borde + cara interior: el mismo truco que el chrome de panel, con el
+   corte de esquina de la carta (arriba a la derecha y abajo a la izquierda). */
+.menu-card {
+  --card-cut: 16px;
+  padding: 1px;
+  background: var(--nd-accent);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--card-cut)) 0,
+    100% var(--card-cut),
+    100% 100%,
+    var(--card-cut) 100%,
+    0 calc(100% - var(--card-cut))
+  );
+}
 
-.menu-slot {
-  flex: 1;
+.menu-card__face {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
+  padding: 13px 15px 15px;
+  background: linear-gradient(180deg, var(--nd-card) 0%, var(--nd-card) 50%, var(--nd-card-low) 50%, var(--nd-card-low) 100%);
+  clip-path: inherit;
+}
+
+.menu-card-kicker {
+  margin: 0 0 9px;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-magenta);
+}
+
+.menu-card-icon {
+  box-sizing: border-box;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nd-surface) 62%, transparent);
+  color: var(--nd-accent);
+}
+
+.menu-card-icon svg { display: block; width: 100%; height: 100%; }
+
+.menu-weapon {
+  margin: 10px 0 0;
+  font-family: var(--nd-title);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.085rem;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+}
+
+.menu-dps {
+  display: flex;
+  margin: 3px 0 0;
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.11em;
+  white-space: pre;
+}
+
+.menu-dps-label { color: var(--nd-label); font-weight: 600; }
+.menu-dps-value { color: var(--nd-gold); font-weight: 700; }
+
+.menu-role {
+  margin: 9px 0 0;
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+}
+
+.menu-blurb {
+  margin: 6px 0 0;
+  font-family: var(--nd-font);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--nd-text-soft);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.menu-stats { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+
+.menu-stat {
+  display: grid;
+  /* 11 px de piso (el original de canvas media 9, pero el DOM no baja de 11). */
+  grid-template-columns: 74px 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 11px;
+}
+
+.menu-stat-label {
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--nd-label);
+  white-space: nowrap;
+}
+
+.menu-bar { height: 4px; background: var(--nd-track); overflow: hidden; }
+
+.menu-bar-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--nd-accent);
+  box-shadow: inset 0 1px 0 rgba(241, 251, 255, 0.25);
+  transition: width 160ms linear;
+}
+
+.menu-stat-value {
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-align: right;
+  color: var(--nd-text-cyan);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.menu-demo { display: flex; gap: 8px; align-items: flex-start; }
+.menu-demo-key { color: var(--nd-accent); font-size: 12px; line-height: 1; }
+
+.menu-demo-copy strong {
+  display: block;
+  font-family: var(--nd-title);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+}
+
+.menu-demo-copy span {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--nd-dim);
+}
+
+.menu-lock {
+  padding: 7px 10px;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 43, 214, 0.85);
+  background: rgba(255, 43, 214, 0.05);
+  border: 1px dashed rgba(255, 43, 214, 0.45);
+}
+
+/* Slots: 152x72 con la etiqueta de 9 px arriba y el nombre de 16 px debajo, el
+   mismo chrome del HUD del original (plato de borde y esquina cortada abajo a la
+   derecha). El activo pasa el borde a cian. */
+/* Los dos slots ocupan el ancho de la carta: 152 px cada uno y el resto repartido. */
+.menu-slots { display: flex; justify-content: space-between; gap: 8px; }
+
+#ui .menu-slot {
+  position: relative;
+  /* 152 de referencia, pero puede achicarse: en una columna angosta dos slots fijos
+     no entran y prefieren encogerse antes que desbordar la carta. */
+  flex: 0 1 152px;
+  box-sizing: border-box;
+  height: 72px;
+  min-height: 72px;
+  padding: 1px;
   font: inherit;
   text-align: left;
   color: var(--nd-ink);
-  background: rgba(20, 52, 62, 0.42);
-  border: 1px solid rgba(57, 230, 255, 0.32);
-  border-radius: 4px;
+  background: var(--nd-card-border);
+  border: 0;
+  box-shadow: none;
   cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  transition: background-color 120ms linear;
 }
-.menu-slot.is-active { border-color: var(--nd-cyan); box-shadow: 0 0 20px rgba(57, 230, 255, 0.3), inset 0 0 24px rgba(57, 230, 255, 0.08); }
-.menu-slot:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 2px; }
-.menu-slot-key { font-size: 8px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--nd-dim); }
-.menu-slot-name { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
 
-.menu-equip {
+#ui .menu-slot.is-active { background: var(--nd-accent); }
+#ui .menu-slot:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 3px; }
+
+.menu-slot-face {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
   padding: 9px 12px;
-  font: inherit;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--nd-accent);
-  background: transparent;
-  border: 1px solid rgba(25, 240, 200, 0.5);
-  border-radius: 4px;
-  cursor: pointer;
+  background: color-mix(in srgb, var(--nd-card) 90%, var(--nd-bg));
+  clip-path: inherit;
 }
-.menu-equip:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 2px; }
 
-/* --- barra de acciones --- */
+#ui .menu-slot.is-active .menu-slot-face {
+  background: color-mix(in srgb, var(--nd-card-selected) 78%, var(--nd-bg));
+}
+
+.menu-slot-state { color: var(--nd-accent); }
+
+#ui .menu-slot-key {
+  font-family: var(--nd-title);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-slot-name {
+  margin-top: 5px;
+  font-family: var(--nd-font);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-slot.is-active .menu-slot-key { color: var(--nd-text-cyan); }
+.menu-slot.is-active .menu-slot-name { color: var(--nd-ink); }
+
+/* Foco visible: el teclado recorre estos controles, asi que tienen que verse.
+   En los recortados el outline lo come el clip-path: el anillo va por dentro. */
+#ui .menu-lang-button:focus-visible,
+#ui .menu-equip:focus-visible {
+  outline: 2px solid var(--nd-magenta);
+  outline-offset: 2px;
+}
+
+#ui .menu-slot:focus-visible {
+  outline: 0;
+  background: var(--nd-gold);
+}
+
+#ui .menu-slot:focus-visible .menu-slot-face {
+  box-shadow: inset 0 0 0 2px var(--nd-gold);
+}
+
+#ui #menu-start:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--nd-gold);
+}
+
+/* EQUIP es el boton secundario del original: rectangulo de 2 px con tinta clara. */
+#ui .menu-equip {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+}
+
+/* --- barra de acciones: el pie del original --- */
 .menu-actionbar {
   grid-area: actions;
   position: relative;
@@ -184,29 +534,60 @@
   gap: 18px;
   flex-wrap: wrap;
   min-height: 62px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   pointer-events: auto;
-  background: rgba(9, 11, 18, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 6px;
 }
 
-.menu-coins { display: flex; align-items: baseline; gap: 8px; }
-.menu-coins-label { font-size: 9px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--nd-dim); }
-.menu-coins-value { font-size: 20px; color: var(--nd-gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgba(255, 215, 0, 0.55); }
-.menu-records { margin: 0; font-size: 9px; letter-spacing: 0.14em; line-height: 1.7; text-transform: uppercase; color: rgba(127, 168, 184, 0.85); }
+.menu-coins { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+
+#ui .menu-coins-value {
+  order: 1;
+  font-family: var(--nd-title);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--nd-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+#ui .menu-coins-value::before { content: "◆ "; }
+
+#ui .menu-coins-label {
+  order: 2;
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-label);
+}
+
+#ui .menu-records {
+  margin: 0;
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
 .menu-spacer { flex: 1; }
 
 /* Aviso de sonido bloqueado por el navegador: se apaga al primer gesto. */
 .menu-audio-hint {
   margin: 0;
   padding: 7px 10px;
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-family: var(--nd-font);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--nd-gold);
-  border: 1px solid rgba(255, 215, 0, 0.45);
-  border-radius: 4px;
+  border: 1px solid rgba(255, 225, 77, 0.45);
   animation: menu-audio-pulse 1.8s ease-in-out infinite;
 }
 
@@ -215,90 +596,104 @@
   50% { opacity: 0.55; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .menu-audio-hint { animation: none; }
-}
 .menu-actions { display: flex; align-items: center; gap: 8px; }
 .menu-lang { display: flex; gap: 4px; }
-.menu-lang-button {
-  padding: 9px 10px;
-  font: inherit;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--nd-dim);
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 4px;
-  cursor: pointer;
-}
-.menu-lang-button.is-active { color: var(--nd-accent); border-color: rgba(25, 240, 200, 0.6); }
-.menu-lang-button:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 2px; }
 
-/* --- pantalla angosta: la escena arriba y el panel como hoja --- */
-@media (max-width: 900px) {
+#ui .menu-actions .menu-lang-button {
+  min-width: 44px;
+  padding: 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--nd-dim);
+}
+
+#ui .menu-actions .menu-lang-button.is-active {
+  color: var(--nd-accent);
+  border-color: var(--nd-accent);
+}
+
+/* El primario del original: paralelogramo con degradado cian -> violeta. */
+#ui #menu-start {
+  min-width: 200px;
+  min-height: 44px;
+  padding: 0 22px;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+
+@media (hover: hover) {
+  #ui #menu-start:hover { filter: brightness(1.08); }
+}
+
+/* ====================================================================
+ * Quiebres
+ *
+ * La escena decide su encuadre sola (MenuScene.resize): en vertical deja la franja
+ * de arriba y espera la hoja abajo; en angosto corre el arco como carrusel sobre la
+ * franja de arriba; con ancho suficiente reserva el 35% de la derecha para el panel.
+ * Los quiebres de aca siguen esa misma cuenta para que el DOM nunca se meta donde
+ * vive el diorama.
+ * ==================================================================== */
+
+/* --- Angosto: marca, diorama y ficha en columna, con la ficha como hoja al pie. --- */
+@media (max-width: 899px), (max-aspect-ratio: 1.25) {
   .overlay.overlay--menu .menu-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       "brand"
       "scene"
       "panel"
       "actions";
     gap: 8px;
-    padding: 14px;
+    padding: 12px;
   }
-  .menu-panel {
-    max-height: 34vh;
-    padding: 12px 14px;
-    gap: 7px;
-    /* Hoja opaca: el diorama no se transparenta por detras de las cifras. */
-    background: linear-gradient(180deg, rgba(9, 11, 18, 0.99), rgba(6, 8, 14, 0.99));
+  .menu-title-layer { font-size: clamp(26px, 7vw, 44px); }
+  .menu-kicker { font-size: 11px; letter-spacing: 0.24em; }
+  .menu-subtitle { font-size: 11px; letter-spacing: 0.22em; }
+  .menu-rule { width: min(300px, 72%); margin-top: 6px; }
+  .menu-hint { font-size: 11px; letter-spacing: 0.14em; white-space: normal; max-width: 92%; }
+
+  /* La hoja se queda con lo que mide su contenido; el tope es la red para una
+     ventana muy baja, donde scrollea sola en vez de comerse el pie. */
+  .menu-ficha {
+    justify-content: flex-start;
+    max-height: 62vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 8px;
   }
-  .menu-title { font-size: clamp(20px, 5vw, 28px); }
-  /* La marca se va a la izquierda: la nave del centro y el titulo no se pisan. */
-  .menu-brand { text-align: left; }
-  /* En angosto la ficha muestra lo que decide; el DPS se compara en escritorio. */
-  .menu-panel .menu-stat:nth-child(4) { display: none; }
-  .menu-hint, .menu-demo, .menu-blurb, .menu-records { display: none; }
+  .menu-card__face { padding: 10px 12px 12px; }
+  .menu-demo, .menu-lock, .menu-blurb { display: none; }
+  .menu-slots { margin-top: 0; }
+  /* En la hoja los dos slots se reparten el ancho: tapan el sol y no dejan una cuña
+     naranja en el medio. */
+  #ui .menu-slot { flex: 1 1 0; min-width: 0; height: 60px; min-height: 60px; }
+  .menu-slot-name { font-size: 15px; }
   .menu-actionbar { gap: 10px; min-height: 0; padding: 8px 10px; }
+  #ui .menu-records { display: none; }
 }
 
-/* --- vertical: el diorama arriba y el panel como hoja abajo --- */
+/* --- Vertical: el diorama arriba y nada que le compita en la franja. --- */
 @media (max-aspect-ratio: 1/1) {
-  .overlay.overlay--menu .menu-shell {
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    gap: 6px;
-    padding: 10px;
-  }
-  /* La marca se centra: en vertical es el unico texto que comparte franja con el diorama. */
-  .menu-brand { text-align: center; }
-  .menu-title { font-size: clamp(22px, 6.4vw, 30px); }
-  .menu-subtitle { margin-top: 4px; }
-
-  /* El panel se queda con el tercio de abajo: mas denso y con las cifras en columnas. */
-  .menu-panel {
-    max-height: 32vh;
-    gap: 6px;
-    padding: 10px 12px;
-  }
-  .menu-weapon { font-size: 20px; letter-spacing: 0.1em; }
-  .menu-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
-  .menu-stat { min-width: 0; }
-  .menu-stat-top { gap: 4px; font-size: 8px; letter-spacing: 0.12em; }
-  .menu-lock { padding: 6px 8px; font-size: 8px; }
+  .menu-hint { display: none; }
+  .menu-title-layer { font-size: clamp(24px, 6.6vw, 34px); }
+  .menu-subtitle { margin-top: 8px; }
+  .menu-weapon { font-size: 15px; }
+  .menu-stats { gap: 3px; margin-top: 7px; }
+  .menu-stat { grid-template-columns: 66px minmax(0, 1fr) auto; }
   .menu-slots { gap: 6px; }
-  .menu-slot { padding: 6px 8px; }
-  .menu-equip { padding: 8px 10px; }
+  #ui .menu-slot { height: 56px; min-height: 56px; }
 
-  /* La barra de acciones se apila: monedas arriba y los botones en dos filas, sin recortes. */
+  /* La barra de acciones se apila: monedas y botones en dos filas, sin recortes. */
   .menu-actionbar { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; }
   .menu-spacer { display: none; }
   .menu-actions { flex-wrap: wrap; gap: 6px; }
   .menu-actions .nd-button--primary { flex: 1 1 100%; }
 
-  /* Cinco etiquetas de 60-130 px no entran cada 68 px de arco: la del Pedestal enfocado
-     queda visible y las demas siguen en el DOM, para lectores de pantalla. */
+  /* Cinco etiquetas de 60-130 px no entran cada 68 px de arco: la del Pedestal
+     enfocado queda visible y las demas siguen en el DOM, para lectores de pantalla. */
   .menu-hotspot:not(.is-focused) .menu-hotspot-label {
     position: absolute;
     width: 1px;
@@ -329,10 +724,11 @@
   }
   .menu-hotspot.is-focused {
     border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgba(57, 230, 255, 0.5), 0 0 22px rgba(57, 230, 255, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.5), 0 0 22px rgba(0, 240, 255, 0.22);
   }
 }
-/* En un telefono corto el panel sube y la ficha no entra debajo del anillo: va arriba. */
+
+/* En un telefono corto en vertical el panel sube y la ficha no entra debajo del anillo. */
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
   .menu-hotspot.is-focused .menu-hotspot-label {
     top: auto;
@@ -345,10 +741,74 @@
   }
 }
 
+/* --- Landscape corto (telefono acostado): la ficha va en tira sobre el pie. ---
+ * La escena encuadra el arco en la franja de arriba, asi que abajo solo quedan ~90 px:
+ * la carta se acuesta (glifo, nombre, DPS y las tres barras en fila), los slots se
+ * achican y EQUIP cierra la tira. Nada de esto toca la franja del diorama. */
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  .overlay.overlay--menu .menu-shell {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .menu-brand { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; }
+  .menu-kicker, .menu-subtitle, .menu-hint { display: none; }
+  .menu-title-layer { font-size: clamp(20px, 2.8vw, 26px); }
+  .menu-rule { width: 90px; margin: 0; }
+
+  .menu-ficha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    max-height: none;
+    overflow: visible;
+  }
+  .menu-card-frame { min-width: 0; }
+  .menu-card__face {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    overflow: hidden;
+  }
+  .menu-card-kicker, .menu-role, .menu-blurb, .menu-demo, .menu-lock { display: none; }
+  .menu-card-icon { width: 34px; height: 34px; padding: 4px; margin: 0; flex: 0 0 auto; }
+  .menu-weapon { margin: 0; font-size: 14px; white-space: nowrap; }
+  .menu-dps { margin: 0; }
+  .menu-stats { flex-direction: column; gap: 3px; margin: 0; min-width: 0; }
+  /* 58 + 40 + valor: las tres barras entran sin desbordar la cara de la carta. */
+  .menu-stat { grid-template-columns: 58px 40px auto; gap: 6px; height: 12px; }
+  /* El estado del slot sobra: el borde cian ya lo dice. */
+  .menu-slot-state { display: none; }
+  .menu-slots { margin: 0; gap: 6px; }
+  #ui .menu-slot { flex: 0 0 112px; height: 52px; min-height: 52px; }
+  .menu-slot-name { font-size: 14px; }
+  #ui .menu-equip {
+    width: auto;
+    min-width: 0;
+    max-width: 176px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  .menu-actionbar { gap: 8px; min-height: 0; padding: 6px 10px; }
+  #ui .menu-records { display: none; }
+}
+
+/* Tira muy angosta: sin las tres barras la carta sigue entrando al lado de los slots. */
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) and (max-width: 780px) {
+  .menu-stats { display: none; }
+}
+
 @media (max-height: 520px) {
-  .menu-demo, .menu-blurb { display: none; }
+  .menu-demo, .menu-lock { display: none; }
+  .menu-card-icon { width: 44px; height: 44px; }
+  .menu-blurb { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu-hotspot, .menu-slot { transition: none; }
+  .menu-audio-hint { animation: none; }
+  .menu-hotspot, .menu-slot, .menu-bar-fill { transition: none; }
 }

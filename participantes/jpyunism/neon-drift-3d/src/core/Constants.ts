@@ -465,11 +465,11 @@ export const META = {
   /** Costo base de cada mejora: 100 * 2^nivel. */
   baseCost: 100,
   upgrades: {
-    damage: { maxLevel: 5, step: 0.1, label: "Damage", blurb: "+10% de dano por nivel." },
-    speed: { maxLevel: 3, step: 0.08, label: "Speed", blurb: "+8% de velocidad por nivel." },
-    shield: { maxLevel: 5, step: 20, label: "Shield", blurb: "+20 de escudo maximo por nivel." },
-    regen: { maxLevel: 3, step: -0.15, label: "Regen", blurb: "-15% de espera de recarga por nivel." },
-    cadence: { maxLevel: 5, step: -0.08, label: "Cadence", blurb: "-8% de cooldown por nivel." },
+    damage: { maxLevel: 5, step: 0.1, label: "Daño", blurb: "+10% de daño por nivel." },
+    speed: { maxLevel: 3, step: 0.08, label: "Velocidad", blurb: "+8% de velocidad por nivel." },
+    shield: { maxLevel: 5, step: 20, label: "Escudo", blurb: "+20 de escudo maximo por nivel." },
+    regen: { maxLevel: 3, step: -0.15, label: "Regeneración", blurb: "-15% de espera de recarga por nivel." },
+    cadence: { maxLevel: 5, step: -0.08, label: "Cadencia", blurb: "-8% de cooldown por nivel." },
   } as const,
 } as const;
 

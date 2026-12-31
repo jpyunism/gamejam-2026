@@ -1,4 +1,5 @@
 import "./ui.css";
+import "./modals.css";
 import { META } from "../core/Constants";
 import type { UpgradeId } from "../core/Constants";
 import { UPGRADE_ORDER } from "../store/MetaProgress";
@@ -37,18 +38,20 @@ function effectText(id: UpgradeId, level: number): string {
 }
 
 /**
- * Tienda de mejoras permanentes. Una fila por eje de META.upgrades con el
- * nivel actual, el efecto acumulado y el costo (o MAX); la fila se apaga
- * cuando no alcanza. Se compra con clic o con las teclas 1-5.
+ * Tienda de mejoras permanentes, con la composicion del original: una fila por eje de
+ * META.upgrades con el nombre, el nivel n/max y el costo. La fila se apaga cuando no
+ * alcanza o la Mejora esta al maximo, y dice el motivo: una fila muerta sin explicacion
+ * no es un boton, es un misterio. Se compra con clic o con las teclas 1-5.
  */
 export class ShopOverlay {
   private readonly root: HTMLElement;
   private readonly meta: MetaProgress;
   private readonly coins: HTMLElement;
-  private readonly rows = new Map<UpgradeId, HTMLElement>();
-  private readonly levels = new Map<UpgradeId, HTMLElement>();
-  private readonly effects = new Map<UpgradeId, HTMLElement>();
   private readonly buttons = new Map<UpgradeId, HTMLButtonElement>();
+  private readonly levels = new Map<UpgradeId, HTMLElement>();
+  private readonly costs = new Map<UpgradeId, HTMLElement>();
+  private readonly effects = new Map<UpgradeId, HTMLElement>();
+  private readonly reasons = new Map<UpgradeId, HTMLElement>();
   private onClose: (() => void) | null = null;
   private release: (() => void) | null = null;
 
@@ -58,47 +61,60 @@ export class ShopOverlay {
     root.hidden = true;
 
     const coins = withId("strong", "shop-coins", "shop-coins-value");
+    const wallet = stack(
+      "shop-wallet",
+      el("span", "shop-wallet-label", "Chatarra"),
+      coins,
+    );
     const head = stack(
       "shop-head",
-      stack("shop-head-copy", el("h2", "overlay-title", "Tienda"), el("p", "overlay-kicker", "Mejoras permanentes")),
-      stack("shop-wallet", el("span", "shop-wallet-label", "Monedas"), coins),
+      stack(
+        "shop-head-copy",
+        el("h2", "shop-title", "Tienda"),
+        el("p", "shop-kicker", "Mejoras permanentes"),
+      ),
+      wallet,
     );
 
     const list = el("div", "shop-list");
-    UPGRADE_ORDER.forEach((id, index) => {
+    UPGRADE_ORDER.forEach((id) => {
       const upgrade = META.upgrades[id];
-      const level = el("span", "shop-level");
+
+      const name = el("span", "shop-name", upgrade.label);
       const effect = el("span", "shop-effect");
-      const button = withId("button", "shop-buy-" + id, "nd-button shop-buy");
+      const info = stack("shop-info", name, effect);
+      const level = el("span", "shop-level");
+      const cost = el("span", "shop-cost");
+      const reason = el("span", "shop-reason");
+
+      // La fila ES el boton: el gate la consulta por id, y con la fila entera apuntada
+      // el blanco supera los 44 px de alto.
+      const button = withId("button", "shop-buy-" + id, "shop-row");
       button.type = "button";
+      button.dataset["upgrade"] = id;
+      button.append(info, level, cost, reason);
       button.addEventListener("click", () => this.buy(id));
-      const info = stack(
-        "shop-info",
-        el("span", "shop-name", upgrade.label),
-        el("span", "shop-blurb", upgrade.blurb),
-        effect,
-      );
-      const row = el("div", "shop-row");
-      row.dataset["upgrade"] = id;
-      row.append(el("span", "shop-key", String(index + 1)), info, level, button);
-      list.append(row);
-      this.rows.set(id, row);
-      this.levels.set(id, level);
-      this.effects.set(id, effect);
+      list.append(button);
+
       this.buttons.set(id, button);
+      this.levels.set(id, level);
+      this.costs.set(id, cost);
+      this.effects.set(id, effect);
+      this.reasons.set(id, reason);
     });
 
-    const close = withId("button", "shop-close", "nd-button nd-button--ghost");
+    const close = withId("button", "shop-close", "shop-close");
     close.type = "button";
     close.textContent = "Cerrar";
     close.addEventListener("click", () => this.close());
 
-    const panel = stack(
-      "overlay-panel shop-panel",
-      head,
-      list,
-      stack("shop-foot", close, el("p", "overlay-hint", "1-5 compra · ESC cierra")),
+    const foot = stack(
+      "shop-foot",
+      close,
+      el("p", "overlay-hint", "1-5 compra · ESC cierra"),
     );
+
+    const panel = stack("overlay-panel shop-panel", head, list, foot);
     root.append(panel);
     mount(root);
     registerScreenLayer("shop", "shop", LAYER_PRIORITY);
@@ -154,23 +170,33 @@ export class ShopOverlay {
 
   private refresh(): void {
     const coins = this.meta.coins;
-    setText(this.coins, String(coins));
+    setText(this.coins, "◆ " + coins);
     for (const id of UPGRADE_ORDER) {
       const upgrade = META.upgrades[id];
       const level = this.meta.levelOf(id);
       const cost = this.meta.costOf(id);
       const maxed = cost < 0;
+      const short = !maxed && cost > coins;
       const button = this.buttons.get(id);
       const levelNode = this.levels.get(id);
+      const costNode = this.costs.get(id);
       const effect = this.effects.get(id);
-      const row = this.rows.get(id);
-      if (levelNode !== undefined) setText(levelNode, "Nv " + level + "/" + upgrade.maxLevel);
+      const reason = this.reasons.get(id);
+      if (levelNode !== undefined) setText(levelNode, "NV " + level + "/" + upgrade.maxLevel);
       if (effect !== undefined) setText(effect, effectText(id, level));
-      if (button !== undefined) {
-        setText(button, maxed ? "MAX" : String(cost));
-        button.disabled = maxed || cost > coins;
+      if (costNode !== undefined) setText(costNode, maxed ? "MÁX" : "◆ " + cost);
+      if (reason !== undefined) {
+        setText(reason, maxed ? "Mejora al máximo" : short ? "Te faltan " + (cost - coins) + " ◆" : "");
       }
-      if (row !== undefined) row.classList.toggle("is-unaffordable", !maxed && cost > coins);
+      if (button !== undefined) {
+        button.disabled = maxed || short;
+        button.setAttribute("aria-disabled", String(button.disabled));
+        button.title = maxed
+          ? upgrade.label + " · mejora al máximo"
+          : short
+            ? upgrade.label + " · no te alcanza la chatarra"
+            : upgrade.blurb;
+      }
     }
   }
 }

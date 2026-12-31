@@ -1349,8 +1349,11 @@ export class Game {
     this.touch?.release();
     this.audio.levelUp();
     document.body.dataset.screen = "levelup";
-    this.levelUpOverlay.show(this.state.level, this.buildOffer(), (id: PowerUpId) =>
-      this.pickPowerUp(id),
+    this.levelUpOverlay.show(
+      this.state.level,
+      this.buildOffer(),
+      (id: PowerUpId) => this.pickPowerUp(id),
+      () => this.skipLevelUp(),
     );
     this.publish();
   }
@@ -1376,6 +1379,9 @@ export class Game {
       id: ("evo:" + chosen.id) as PowerUpId,
       name: chosen.name,
       blurb: chosen.blurb,
+      // Una Evolucion se compra una sola vez: la carta dice «unica» sin numeros.
+      rank: 0,
+      maxRank: 1,
     });
     return replaced;
   }
@@ -1395,6 +1401,20 @@ export class Game {
     this.levelUp.pick(id);
     this.refreshBuild();
     this.applyMultipliers();
+    this.state.completeLevel();
+    this.state.levelingUp = false;
+    this.levelUpOverlay.hide();
+    this.frozen = false;
+    document.body.dataset.screen = "run";
+    this.syncHudState();
+  }
+
+  /**
+   * ESC en el level-up: se descarta la mejora y el Run sigue. Cierra el nivel igual que
+   * una eleccion (completeLevel), asi la siguiente baja no vuelve a abrir la pantalla;
+   * solo se saltea el rango, que es exactamente lo que el jugador pidio al descartar.
+   */
+  private skipLevelUp(): void {
     this.state.completeLevel();
     this.state.levelingUp = false;
     this.levelUpOverlay.hide();
@@ -1653,6 +1673,7 @@ export class Game {
       wave: this.state.wave,
       level: this.state.level,
       kills: this.state.kills,
+      timeSec: this.state.elapsed,
       runCoins: this.state.coins,
       totalCoins: this.meta.coins,
     };

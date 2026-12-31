@@ -29,6 +29,9 @@ const STORAGE_KEY = META.storageKey + ":lang";
 const ES = {
   // Menu
   "menu.subtitle": "Armería orbital",
+  "menu.kicker": "Roguelite de supervivencia",
+  "menu.card.dps": "DPS",
+  "menu.card.cad": "CAD",
   "menu.hint": "Eliges con 1–5 · enfocas con ← → · Enter arranca",
   "menu.demo.title": "Demo de Arma",
   "menu.demo.body": "Enfoca un Arma para verla disparar contra los drones.",
@@ -76,6 +79,9 @@ export type TextKey = keyof typeof ES;
 const EN: Readonly<Record<TextKey, string>> = {
   // Menu
   "menu.subtitle": "Orbital armory",
+  "menu.kicker": "Survival roguelite",
+  "menu.card.dps": "DPS",
+  "menu.card.cad": "CAD",
   "menu.hint": "Pick with 1–5 · focus with ← → · Enter starts",
   "menu.demo.title": "Weapon demo",
   "menu.demo.body": "Focus a weapon to watch it fire at the drones.",

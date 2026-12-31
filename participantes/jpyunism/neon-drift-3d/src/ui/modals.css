@@ -1,0 +1,1069 @@
+/*
+ * Modales con la composicion del original 2D (level-up, game over, tienda,
+ * pausa y ajustes). Las medidas salen de docs/ui-replicacion/inventario-medido.md
+ * del juego 2D; los nombres de token son los de la Piel Neon Drift 2D (ui.css).
+ *
+ * Todo va prefijado con #ui y con la capa del modal: estas reglas tienen que ganarle
+ * al chrome viejo de .overlay/.overlay-panel y al bloque de pantallas del telefono,
+ * sin tocar el Menu ni el HUD, que son de otras piezas.
+ */
+
+/* ------------------------------------------------------------ Level up ----- */
+
+#ui .overlay--levelup {
+  align-items: flex-start;
+  justify-content: center;
+  background: color-mix(in srgb, var(--nd-bg) 78%, transparent);
+}
+
+#ui .levelup-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-height: 100%;
+  padding: clamp(24px, 15vh, 148px) 0 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#ui .levelup-kicker {
+  margin: 0;
+  font-family: var(--nd-title);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--nd-magenta);
+  text-shadow: 0 0 14px rgba(255, 43, 214, 0.45);
+}
+
+#ui .levelup-title {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  padding: 0.06em 0.5em;
+  font-family: var(--nd-title);
+  font-weight: 900;
+  font-size: clamp(30px, 6vw, 46px);
+  line-height: 1.05;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+  text-shadow: 0 0 28px rgba(0, 240, 255, 0.55), 0 0 6px rgba(0, 240, 255, 0.35);
+}
+
+/* Plato del titulo: el recorte en angulo del original, con el borde cian fingido
+   con un drop-shadow (un border no sigue al clip-path). */
+#ui .levelup-title::before {
+  content: "";
+  position: absolute;
+  inset: 0 -1.5em;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(10, 4, 38, 0.15), rgba(10, 4, 38, 0.92) 16%, rgba(10, 4, 38, 0.92) 84%, rgba(10, 4, 38, 0.15));
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.45));
+}
+
+#ui .levelup-hint {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 14px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+}
+
+#ui .levelup-list {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: stretch;
+  gap: 22px;
+  margin-top: 28px;
+}
+
+/* Carta 262x294 del original. Los cortes van arriba a la derecha y abajo a la
+   izquierda, como en la captura 08: son los que dejan la esquina del badge libre. */
+#ui .levelup-card {
+  --levelup-cut: 16px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 262px;
+  min-height: 294px;
+  padding: 16px;
+  font-family: var(--nd-font);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  color: var(--nd-ink);
+  background: color-mix(in srgb, var(--nd-panel) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 55%, transparent);
+  border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--levelup-cut)) 0,
+    100% var(--levelup-cut),
+    100% 100%,
+    var(--levelup-cut) 100%,
+    0 calc(100% - var(--levelup-cut))
+  );
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+#ui .levelup-card[data-kind="evolution"] {
+  border-color: color-mix(in srgb, var(--nd-magenta) 60%, transparent);
+}
+
+/* Hover y foco: borde encendido y glow afuera del recorte (filter no se recorta). */
+#ui .levelup-card:hover,
+#ui .levelup-card:focus-visible {
+  border-color: var(--nd-cyan);
+  background: color-mix(in srgb, var(--nd-panel) 90%, var(--nd-cyan));
+  filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.45));
+}
+
+/* El outline se recortaria con el clip-path: el anillo de foco va por dentro. */
+#ui .levelup-card:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--nd-magenta);
+}
+
+#ui .levelup-card[data-kind="evolution"]:hover,
+#ui .levelup-card[data-kind="evolution"]:focus-visible {
+  border-color: var(--nd-magenta);
+  background: color-mix(in srgb, var(--nd-panel) 90%, var(--nd-magenta));
+  filter: drop-shadow(0 0 12px rgba(255, 43, 214, 0.45));
+}
+
+#ui .levelup-rarity {
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.15em 0.5em;
+  border: 1px solid currentColor;
+  color: var(--nd-cyan);
+}
+
+#ui .levelup-card[data-kind="evolution"] .levelup-rarity { color: var(--nd-magenta); }
+
+#ui .levelup-name {
+  font-family: var(--nd-title);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+}
+
+#ui .levelup-art-slot {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 68px;
+  height: 68px;
+  margin: 4px 0;
+  /* El glifo se dibuja con currentColor: el color se decide aca, no en el TS. */
+  color: var(--nd-cyan);
+}
+
+/* El original acompana el glifo con un halo circular que lo despega del plato. */
+#ui .levelup-art-slot::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--nd-cyan) 20%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+#ui .levelup-card[data-kind="evolution"] .levelup-art-slot { color: var(--nd-magenta); }
+
+#ui .levelup-card[data-kind="evolution"] .levelup-art-slot::before {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--nd-magenta) 20%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+#ui .levelup-art-slot svg.powerup-glyph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+#ui .levelup-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#ui .levelup-art[hidden] { display: none !important; }
+
+/* Una Evolucion muestra el prop del Arma: el glifo queda en el DOM por si falta el PNG,
+   pero se esconde en cuanto hay arte. */
+#ui .levelup-card.has-art .powerup-glyph { display: none; }
+
+#ui .levelup-blurb {
+  font-family: var(--nd-font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--nd-dim);
+}
+
+#ui .levelup-delta {
+  margin-top: auto;
+  font-family: var(--nd-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nd-gold);
+}
+
+/* La tecla va DENTRO de la carta, abajo a la derecha. El chrome viejo la dibujaba
+   como una cajita de 26x26: se desarma para que quede como el [1] del original. */
+#ui .levelup-key {
+  position: absolute;
+  right: 16px;
+  bottom: 8px;
+  display: block;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--nd-dim);
+}
+
+#ui .levelup-footer {
+  margin: 18px 0 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+/* Angosto o bajo: las tres cartas se apilan en vez de encogerse. */
+@media (max-width: 1024px), (max-height: 560px) {
+  #ui .levelup-inner { padding-top: 24px; }
+  #ui .levelup-list {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  #ui .levelup-card {
+    width: min(22rem, 92vw);
+    min-height: auto;
+    --levelup-cut: 10px;
+  }
+  #ui .levelup-name { font-size: 17px; }
+  #ui .levelup-art-slot { width: 52px; height: 52px; }
+  #ui .levelup-title { font-size: clamp(24px, 7vw, 34px); }
+  #ui .levelup-kicker { font-size: 11px; letter-spacing: 0.24em; }
+  #ui .levelup-hint { font-size: 11px; letter-spacing: 0.1em; }
+}
+
+/* ----------------------------------------------------------- Game over ---- */
+
+#ui .overlay--gameover {
+  background: color-mix(in srgb, var(--nd-bg) 55%, transparent);
+}
+
+#ui .gameover-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: center;
+}
+
+#ui .gameover-title {
+  margin: 0;
+  font-family: var(--nd-title);
+  font-weight: 900;
+  font-size: clamp(34px, 9vw, 84px);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nd-magenta);
+  text-shadow:
+    0 0 46px rgba(255, 43, 214, 0.62),
+    0 0 6px rgba(255, 43, 214, 0.55),
+    3px 0 0 rgba(0, 240, 255, 0.45);
+}
+
+#ui .gameover-subtitle {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+/* Panel de cinco celdas: 623 px de ancho y los cortes en esquina del original. */
+#ui .gameover-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  box-sizing: border-box;
+  width: min(623px, 92vw);
+  padding: 16px 24px;
+  background: color-mix(in srgb, var(--nd-panel) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 45%, transparent);
+  border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
+}
+
+#ui .gameover-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+#ui .gameover-value {
+  font-family: var(--nd-title);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--nd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#ui .gameover-stat--coins .gameover-value { color: var(--nd-gold); }
+
+#ui .gameover-label {
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+#ui .gameover-record {
+  margin: 0;
+  font-family: var(--nd-title);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nd-gold);
+}
+
+#ui .gameover-record strong { font-weight: 700; }
+
+#ui .gameover-vault {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+#ui .gameover-vault strong { color: var(--nd-gold); font-weight: 400; }
+
+#ui .gameover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+/* Los tres botones del original: paralelogramo, texto oscuro solo en el primario. */
+#ui .gameover-actions button {
+  min-width: 152px;
+  min-height: 44px;
+  padding: 10px 18px;
+  font-family: var(--nd-title);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+  background: color-mix(in srgb, var(--nd-surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 45%, transparent);
+  border-radius: 0;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
+}
+
+#ui .gameover-actions button:hover {
+  color: var(--nd-ink);
+  border-color: var(--nd-cyan);
+}
+
+#ui .gameover-actions button:focus-visible {
+  outline: 2px solid var(--nd-magenta);
+  outline-offset: 3px;
+}
+
+#ui .gameover-actions .nd-button--primary {
+  color: var(--nd-ink);
+  border-color: transparent;
+  background: linear-gradient(100deg, var(--nd-cyan) 0%, #b06bff 55%, #d08cff 100%);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+}
+
+#ui .gameover-actions .nd-button--primary:hover { color: var(--nd-ink); }
+
+#ui .gameover-actions .nd-button--ghost {
+  background: transparent;
+  color: var(--nd-dim);
+  border-color: color-mix(in srgb, var(--nd-dim) 45%, transparent);
+}
+
+@media (max-width: 720px), (max-height: 560px) {
+  #ui .gameover-stats { gap: 8px; padding: 10px 12px; }
+  #ui .gameover-value { font-size: 20px; }
+  #ui .gameover-label { font-size: 11px; letter-spacing: 0.08em; }
+  #ui .gameover-record { font-size: 13px; }
+  #ui .gameover-actions button { min-width: 128px; font-size: 11px; }
+}
+
+/* -------------------------------------------------------------- Tienda ---- */
+
+#ui .overlay--shop { background: color-mix(in srgb, var(--nd-bg) 78%, transparent); }
+
+#ui .overlay--shop .overlay-panel {
+  box-sizing: border-box;
+  width: min(520px, 92vw);
+  max-height: 88vh;
+  gap: 12px;
+  padding: 20px 24px;
+  background: color-mix(in srgb, var(--nd-panel) 92%, transparent);
+  border: 2px solid var(--nd-line-strong);
+  border-radius: 0;
+  box-shadow: var(--nd-glow);
+}
+
+#ui .shop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#ui .shop-head-copy { display: flex; flex-direction: column; gap: 2px; }
+
+#ui .shop-title {
+  margin: 0;
+  font-family: var(--nd-title);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+}
+
+#ui .shop-kicker {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-magenta);
+}
+
+#ui .shop-wallet { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+
+#ui .shop-wallet-label {
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+#ui .shop-coins-value {
+  font-family: var(--nd-mono);
+  font-size: 20px;
+  color: var(--nd-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+#ui .shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Fila = boton: nombre y efecto, nivel n/max y costo. */
+#ui .shop-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-family: var(--nd-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: none;
+  color: var(--nd-ink);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 30%, transparent);
+  border-radius: 0;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+#ui .shop-row:hover:not(:disabled) {
+  border-color: var(--nd-cyan);
+  box-shadow: var(--nd-glow-soft);
+}
+
+#ui .shop-row:focus-visible {
+  outline: 2px solid var(--nd-magenta);
+  outline-offset: 2px;
+}
+
+#ui .shop-row:disabled {
+  color: var(--nd-dim);
+  border-color: color-mix(in srgb, var(--nd-dim) 35%, transparent);
+  cursor: not-allowed;
+}
+
+#ui .shop-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+#ui .shop-name {
+  font-family: var(--nd-title);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#ui .shop-effect {
+  font-family: var(--nd-font);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--nd-cyan);
+}
+
+#ui .shop-row:disabled .shop-effect { color: var(--nd-dim); }
+
+#ui .shop-level {
+  font-family: var(--nd-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nd-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#ui .shop-cost {
+  font-family: var(--nd-mono);
+  font-size: 13px;
+  color: var(--nd-gold);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#ui .shop-row:disabled .shop-cost { color: var(--nd-dim); }
+
+/* Motivo visible: una fila apagada sin decir por que no es un boton, es un misterio. */
+#ui .shop-reason {
+  grid-column: 1 / -1;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nd-amber, #ffb454);
+}
+
+#ui .shop-reason:empty { display: none; }
+
+#ui .shop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+#ui .shop-foot button {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-family: var(--nd-title);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 45%, transparent);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+#ui .shop-foot button:hover { border-color: var(--nd-cyan); color: var(--nd-ink); }
+#ui .shop-foot button:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 2px; }
+
+#ui .overlay--shop .overlay-hint {
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+/* --------------------------------------------------------------- Pausa ---- */
+
+#ui .overlay--pause { background: color-mix(in srgb, var(--nd-bg) 72%, transparent); }
+
+#ui .overlay--pause .overlay-panel {
+  box-sizing: border-box;
+  width: min(340px, 92vw);
+  gap: 10px;
+  padding: 26px 30px;
+  text-align: center;
+  align-items: stretch;
+  background: color-mix(in srgb, var(--nd-panel) 92%, transparent);
+  border: 2px solid var(--nd-line-strong);
+  border-radius: 0;
+  box-shadow: var(--nd-glow);
+}
+
+#ui .pause-title {
+  margin: 0;
+  font-family: var(--nd-title);
+  font-weight: 700;
+  font-size: 32px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--nd-cyan);
+  text-shadow: var(--nd-glow);
+}
+
+#ui .pause-subtitle {
+  margin: 0;
+  font-family: var(--nd-font);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+#ui .pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#ui .pause-actions button {
+  min-height: 48px;
+  padding: 10px 18px;
+  font-family: var(--nd-title);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+  background: color-mix(in srgb, var(--nd-surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 45%, transparent);
+  border-radius: 0;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+#ui .pause-actions button:hover { border-color: var(--nd-cyan); color: var(--nd-ink); }
+
+#ui .pause-actions button:focus-visible {
+  outline: 2px solid var(--nd-magenta);
+  outline-offset: 2px;
+}
+
+#ui .pause-actions .nd-button--primary {
+  color: var(--nd-ink);
+  border-color: transparent;
+  background: linear-gradient(100deg, var(--nd-cyan) 0%, #b06bff 55%, #d08cff 100%);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+}
+
+#ui .pause-actions .nd-button--ghost {
+  background: transparent;
+  color: var(--nd-dim);
+  border-color: color-mix(in srgb, var(--nd-dim) 45%, transparent);
+}
+
+/* -------------------------------------------------------------- Ajustes ---- */
+
+#ui .overlay--settings { background: color-mix(in srgb, var(--nd-bg) 72%, transparent); }
+
+#ui .overlay--settings .overlay-panel {
+  box-sizing: border-box;
+  width: min(400px, 92vw);
+  max-height: 92vh;
+  gap: 8px;
+  padding: 16px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--nd-panel) 92%, transparent);
+  border: 2px solid var(--nd-line-strong);
+  border-radius: 0;
+  box-shadow: var(--nd-glow);
+}
+
+#ui .settings-title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--nd-title);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--nd-cyan);
+  text-shadow: var(--nd-glow-soft);
+}
+
+#ui .settings-hint {
+  margin: 0 0 4px;
+  text-align: center;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--nd-dim);
+}
+
+#ui .settings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+#ui .settings-head .settings-label {
+  font-family: var(--nd-font);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-muted);
+}
+
+#ui .settings-value {
+  min-width: 44px;
+  text-align: right;
+  font-family: var(--nd-mono);
+  font-size: 12px;
+  color: var(--nd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slider del original: pista de 6 px, relleno cian hasta el pulgar, pulgar blanco. */
+#ui .settings-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  /* El panel es una columna flex con max-height: sin esto el slider se comprime
+     cuando el contenido no entra, y el blanco de 44 px se queda en 6. */
+  flex: 0 0 auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Los dialogos toman el foco para que el teclado entre por arriba; un anillo en el
+   contenedor no dice nada y se ve como un error. */
+#ui .overlay--levelup:focus-visible,
+#ui .overlay--gameover:focus-visible,
+#ui .overlay--settings:focus-visible { outline: none; }
+
+#ui .settings-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 35%, transparent);
+  background: linear-gradient(
+    90deg,
+    var(--nd-cyan) 0,
+    var(--nd-cyan) var(--settings-fill, 50%),
+    var(--nd-xp-bg, #1b0d38) var(--settings-fill, 50%),
+    var(--nd-xp-bg, #1b0d38) 100%
+  );
+}
+
+#ui .settings-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1fbff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.85);
+}
+
+#ui .settings-range::-moz-range-track {
+  height: 6px;
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 35%, transparent);
+  background: var(--nd-xp-bg, #1b0d38);
+}
+
+#ui .settings-range::-moz-range-progress {
+  height: 6px;
+  background: var(--nd-cyan);
+}
+
+#ui .settings-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1fbff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.85);
+}
+
+#ui .settings-range:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 2px; }
+
+#ui .settings-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+#ui .settings-row .settings-label {
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-muted);
+}
+
+/* Interruptores en dos columnas: etiqueta arriba, boton abajo. */
+#ui .settings-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+#ui .settings-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#ui .settings-tile-label {
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-muted);
+}
+
+#ui .settings-row button,
+#ui .settings-tile button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-family: var(--nd-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+  background: color-mix(in srgb, var(--nd-surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 40%, transparent);
+  border-radius: 0;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+#ui .settings-row button:hover,
+#ui .settings-tile button:hover { border-color: var(--nd-cyan); }
+
+#ui .settings-row button:focus-visible,
+#ui .settings-tile button:focus-visible {
+  outline: 2px solid var(--nd-magenta);
+  outline-offset: 2px;
+}
+
+#ui .settings-row button.is-muted,
+#ui .settings-tile button.is-muted {
+  color: var(--nd-magenta);
+  border-color: color-mix(in srgb, var(--nd-magenta) 55%, transparent);
+}
+
+#ui .settings-lang-block { display: flex; flex-direction: column; gap: 4px; }
+
+#ui .settings-lang-block .overlay-hint {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--nd-dim);
+}
+
+#ui .lang-switch { display: flex; gap: 6px; }
+
+#ui .lang-switch button { min-width: 56px; }
+
+/* La lista de teclas va plegada: el original muestra solo audio e interruptores, y
+   asi el panel se queda cerca de los 400x400 medidos. */
+#ui details.settings-keys {
+  display: block;
+  margin-top: 2px;
+}
+
+#ui details.settings-keys > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+#ui details.settings-keys[open] > summary { margin-bottom: 2px; }
+
+#ui .settings-subtitle {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--nd-cyan);
+}
+
+#ui .settings-keys .overlay-hint {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--nd-dim);
+}
+
+#ui .settings-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+#ui .settings-foot button {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-family: var(--nd-title);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-text-cyan);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--nd-cyan) 45%, transparent);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+#ui .settings-foot button:hover { border-color: var(--nd-cyan); color: var(--nd-ink); }
+#ui .settings-foot button:focus-visible { outline: 2px solid var(--nd-magenta); outline-offset: 2px; }
+
+#ui .settings-foot .overlay-hint {
+  margin: 0;
+  font-family: var(--nd-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+}
+
+/* El bloque de pantallas del telefono achica la copia a 8 px: en los modales el piso
+   es 11 px, asi que se repone aca, con mas especificidad que la media query. */
+#ui .overlay--levelup .levelup-kicker,
+#ui .overlay--levelup .levelup-hint,
+#ui .overlay--levelup .levelup-blurb,
+#ui .overlay--levelup .levelup-delta,
+#ui .overlay--levelup .levelup-rarity,
+#ui .overlay--levelup .levelup-key,
+#ui .overlay--levelup .levelup-footer,
+#ui .overlay--gameover .gameover-label,
+#ui .overlay--gameover .gameover-subtitle,
+#ui .overlay--gameover .gameover-record,
+#ui .overlay--gameover .gameover-vault,
+#ui .overlay--shop .shop-kicker,
+#ui .overlay--shop .shop-effect,
+#ui .overlay--shop .shop-level,
+#ui .overlay--shop .shop-cost,
+#ui .overlay--shop .shop-reason,
+#ui .overlay--pause .pause-subtitle,
+#ui .overlay--settings .settings-hint,
+#ui .overlay--settings .settings-row .settings-label,
+#ui .overlay--settings .settings-subtitle,
+#ui .overlay--settings .settings-keys .overlay-hint {
+  font-size: max(11px, 0.75rem);
+}
+
+/* Con la ventana baja el panel de Ajustes no entra: se aprieta el aire (no los blancos,
+   que siguen en 44 px) para que el cierre quede a la vista sin scrollear. */
+@media (max-height: 700px) {
+  #ui .overlay--settings .overlay-panel { gap: 4px; padding: 10px 16px; }
+  #ui .overlay--settings .settings-title { font-size: 17px; }
+}
+
+@media (max-width: 560px), (max-height: 560px) {
+  #ui .overlay--shop .overlay-panel { padding: 12px 14px; gap: 8px; }
+  #ui .shop-row { grid-template-columns: 1fr auto; row-gap: 2px; }
+  #ui .shop-level { grid-column: 1 / 2; grid-row: 2; }
+  #ui .shop-cost { grid-row: 1; }
+  #ui .shop-reason { grid-row: 3; }
+  #ui .settings-keys { display: none; }
+}

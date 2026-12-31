@@ -1,5 +1,6 @@
 import "./ui.css";
 import "./lang.css";
+import "./modals.css";
 import type { ControlSettings } from "../store/ControlSettings";
 import { el, mount, ownKeys, setText, stack, withId } from "./dom";
 import { getLang, onLangChange, setLang, t } from "./i18n";
@@ -36,8 +37,10 @@ const KEY_ROWS: readonly string[] = [
 ];
 
 /**
- * Ajustes: audio y ayudas de control. No reclama pantalla: se abre encima del menu o de la
- * pausa y el dataset.screen sigue siendo el de la capa de abajo.
+ * Ajustes con la composicion del original: panel angosto (400 px), titulo centrado,
+ * el slider de volumen con su porcentaje, los interruptores en filas y el cierre al pie.
+ * No reclama pantalla: se abre encima del menu o de la pausa y el dataset.screen sigue
+ * siendo el de la capa de abajo.
  *
  * Las ayudas viven en ControlSettings, que persiste: apagar el auto-fire o las flechas de
  * amenaza no es una decision de una sesion.
@@ -64,6 +67,9 @@ export class SettingsOverlay {
     this.controls = controls;
     const root = withId("div", "settings", "overlay overlay--settings");
     root.hidden = true;
+    // El dialogo toma el foco el mismo: enfocar el slider al abrir pintaba un anillo de
+    // foco que el jugador no pidio.
+    root.tabIndex = -1;
 
     const volume = withId("input", "settings-volume", "settings-range");
     volume.type = "range";
@@ -120,21 +126,39 @@ export class SettingsOverlay {
     close.textContent = "Volver";
     close.addEventListener("click", () => this.close());
 
-    const keys = stack("settings-keys");
-    keys.append(el("p", "settings-subtitle", "Controles"));
+    // La lista completa de teclas va plegada: el original muestra solo audio e
+    // interruptores, y asi el panel se queda cerca de los 400x400 medidos.
+    const keys = el("details", "settings-keys");
+    keys.append(el("summary", "settings-subtitle", "Controles"));
     for (const row of KEY_ROWS) keys.append(el("p", "overlay-hint", row));
 
     const panel = stack(
       "overlay-panel settings-panel",
-      el("h2", "overlay-title", "Ajustes"),
-      langBlock,
-      stack("settings-row", el("span", "settings-label", "Volumen"), volume, volumeValue),
+      el("h2", "settings-title", "Ajustes"),
+      el("p", "settings-hint", "M silencia · T sacudida · ESC cierra"),
+      stack(
+        "settings-head",
+        el("span", "settings-label", "Volumen"),
+        volumeValue,
+      ),
+      volume,
       stack("settings-row", el("span", "settings-label", "Sonido"), mute),
-      stack("settings-row", el("span", "settings-label", "Musica"), musicToggle),
-      stack("settings-row", el("span", "settings-label", "Vol. musica"), musicRange, musicValue),
-      stack("settings-row", el("span", "settings-label", "Auto-fire"), autoFire),
-      stack("settings-row", el("span", "settings-label", "Amenazas"), arrows),
-      stack("settings-row", el("span", "settings-label", "Sacudida"), shake),
+      // Los interruptores van en dos columnas: tres filas de 64 px ocupan mucho menos
+      // que seis filas de 44, y el panel se queda cerca del cuadrado del original.
+      stack(
+        "settings-tiles",
+        this.tile("Música", musicToggle),
+        this.tile("Auto-fire", autoFire),
+        this.tile("Amenazas", arrows),
+        this.tile("Sacudida", shake),
+      ),
+      stack(
+        "settings-head",
+        el("span", "settings-label", "Vol. música"),
+        musicValue,
+      ),
+      musicRange,
+      langBlock,
       keys,
       stack("settings-foot", close, el("p", "overlay-hint", "ESC vuelve")),
     );
@@ -171,7 +195,16 @@ export class SettingsOverlay {
       this.close();
       return true;
     });
-    this.volume.focus();
+    this.root.focus({ preventScroll: true });
+  }
+
+  /** Etiqueta chica arriba y el interruptor abajo, como las fichas del original. */
+  private tile(label: string, control: HTMLElement): HTMLElement {
+    return stack(
+      "settings-tile",
+      el("span", "settings-tile-label", label),
+      control,
+    );
   }
 
   hide(): void {
@@ -243,6 +276,7 @@ export class SettingsOverlay {
     const percent = Math.round(this.audio.volume * 100);
     setText(this.volumeValue, percent + "%");
     this.volume.setAttribute("aria-valuetext", percent + "%");
+    this.fillTrack(this.volume, percent);
   }
 
   private applyMusicVolume(): void {
@@ -259,6 +293,12 @@ export class SettingsOverlay {
     const percent = Math.round(this.audio.musicVolume * 100);
     setText(this.musicValue, percent + "%");
     this.musicRange.setAttribute("aria-valuetext", percent + "%");
+    this.fillTrack(this.musicRange, percent);
+  }
+
+  /** Pinta la pista del slider hasta el pulgar: el original no usa un degradado fijo. */
+  private fillTrack(input: HTMLInputElement, percent: number): void {
+    input.style.setProperty("--settings-fill", percent + "%");
   }
 
   private syncMusic(): void {

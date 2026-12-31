@@ -7,12 +7,13 @@
  * rafaga de demostracion que dispara con las clases de Arma reales (ver ADR 0020).
  */
 import * as THREE from "three";
-import { COLORS, DEFAULT_LOADOUT, WEAPONS, WEAPON_ORDER } from "../core/Constants";
+import { DEFAULT_LOADOUT, WEAPONS, WEAPON_ORDER } from "../core/Constants";
 import type { WeaponId } from "../core/Constants";
 import { createWeaponProp, disposeWeaponProp } from "../world/WeaponProps";
 import { hasWeaponModel } from "../world/WeaponModels";
 import { createWeapon } from "../systems/Arsenal";
 import type { AttackSink, ProjectileSpec, Weapon } from "../weapons/Weapon";
+import { SynthwaveBackdrop } from "../world/SynthwaveBackdrop";
 
 /** Distancia en metros entre Pedestales, y cuanto se adelanta el arco hacia la camara. */
 const ARC_SPACING = 1.62;
@@ -118,6 +119,8 @@ export class MenuScene {
   private readonly arc = new THREE.Group();
   /** Piso: en vertical se agranda para que su borde no aparezca como una linea cortada. */
   private grid: THREE.GridHelper | null = null;
+  /** Fondo del juego original (cielo, estrellas y sol) como textura de escena. */
+  private readonly backdrop: SynthwaveBackdrop;
   private readonly pedestals = new Map<WeaponId, Pedestal>();
   private readonly drones: Drone[] = [];
   private readonly flying: Flying[] = [];
@@ -151,8 +154,12 @@ export class MenuScene {
   onFire: ((id: WeaponId) => void) | null = null;
 
   constructor() {
-    this.scene.background = new THREE.Color(COLORS.background);
-    this.scene.fog = new THREE.FogExp2(COLORS.background, FOG_DENSITY);
+    // El fondo es el del juego original: cielo en bandas, estrellas y sol, dibujado
+    // con los mismos numeros que el 2D y usado como textura de escena. La grilla del
+    // piso sigue siendo la de three.js, que es la que respeta la camara.
+    this.backdrop = new SynthwaveBackdrop(window.innerWidth, window.innerHeight, { floor: false });
+    this.scene.background = this.backdrop.texture;
+    this.scene.fog = new THREE.FogExp2(0x07030f, FOG_DENSITY);
     this.camera.position.set(0, 2.4, 7.6);
     this.camera.lookAt(0, 0.9, 0.1);
 
@@ -353,6 +360,7 @@ export class MenuScene {
    * arco lo recortaria por los lados— y la camara baja a la altura de los props.
    */
   resize(width: number, height: number): void {
+    this.backdrop.setSize(width, height);
     if (width <= 0 || height <= 0) return;
     const aspect = width / height;
     this.vertical = aspect < 1;

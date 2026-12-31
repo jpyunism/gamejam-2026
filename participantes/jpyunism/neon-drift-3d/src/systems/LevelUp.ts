@@ -7,6 +7,9 @@ export interface PowerUpOffer {
   id: PowerUpId;
   name: string;
   blurb: string;
+  /** Rango que compra la carta y tope de la Mejora: son las dos pildoras de la carta. */
+  rank: number;
+  maxRank: number;
 }
 
 /** Una Mejora del Run en curso, tal como la pinta el HUD. */
@@ -53,7 +56,13 @@ export class LevelUp {
   offer(): PowerUpOffer[] {
     const pool: PowerUpOffer[] = RUNBUILD.filter(
       (upgrade) => this.rankOf(upgrade.id) < upgrade.maxRank,
-    ).map((upgrade) => ({ id: upgrade.id, name: upgrade.name, blurb: upgrade.blurb }));
+    ).map((upgrade) => ({
+      id: upgrade.id,
+      name: upgrade.name,
+      blurb: upgrade.blurb,
+      rank: this.rankOf(upgrade.id),
+      maxRank: upgrade.maxRank,
+    }));
     // Fisher-Yates completo: barato para doce items y no repite opciones.
     for (let index = pool.length - 1; index > 0; index--) {
       const swap = Math.floor(this.rng() * (index + 1));

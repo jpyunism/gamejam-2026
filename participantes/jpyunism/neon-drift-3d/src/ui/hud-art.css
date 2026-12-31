@@ -1,35 +1,948 @@
 /*
- * Arte de las Armas capturado (ADR 0021).
+ * HUD con la composicion del original 2D.
  *
- * El prop que dibuja el Menu es el mismo que se captura a PNG para el HUD y para las
- * cartas del Level-up: el icono no es un dibujo aparte, asi que no puede divergir de la
- * silueta de los Pedestales. Los tamanos de aca son de presentacion (pixeles CSS), no de
- * mundo, y viven junto a su regla en vez de en Constants.
+ * Las medidas salen del inventario medido del original (1280x720):
+ * docs/ui-replicacion/inventario-medido.md, y de su implementacion de referencia
+ * en ../src/web-ui/screens/hud.css. Todo largo es un multiplo de --u, que vale
+ * 1 px de diseno a 1280 de ancho; el texto nunca baja de 11 px efectivos, asi
+ * que en ventanas chicas el piso de fuente manda antes que la escala (el
+ * original hace lo mismo con su paso compacto).
+ *
+ * El chrome es el del original: placa de acento de 1 px al 30%, cara interior
+ * oscura y las esquinas cortadas en angulo. La placa y la cara van en ::before
+ * y ::after y el glow en un nodo aparte (.hud-glow), porque el clip-path de la
+ * esquina recortaria la sombra si viviera en el mismo elemento.
+ *
+ * La capa no come clics: solo las ranuras (que son botones) y el audio.
  */
+
+/* ------------------------------------------------ Unidad y piel del HUD --- */
+
+#hud {
+  /* Un pixel de diseno del mock. El piso de 0.72 deja entrar la composicion
+     entera hasta 720 px de ancho, que es donde el HUD pasa a compacto. */
+  --u: clamp(0.72px, calc(100vw / 1280), 1.7px);
+  /* El HUD dibuja sus paneles con 1 px, no con los 2 px del resto de la capa. */
+  --hud-hairline: 1px;
+  --hud-frame: rgba(0, 240, 255, 0.3);
+  --hud-face: rgba(10, 4, 38, 0.82);
+  --hud-track: #1b0d38;
+  --hud-cut: calc(14 * var(--u));
+  --hud-clip: none;
+  pointer-events: none;
+  font-family: var(--nd-font);
+  color: var(--nd-ink);
+}
+
+/* Las esquinas solo agrupan: cada bloque se ancla con la medida del mock. */
+#hud .hud-corner {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  gap: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------- Chrome --- */
+
+#hud .hud-panel {
+  position: absolute;
+  isolation: isolate;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+#hud .hud-panel::before,
+#hud .hud-panel::after,
+#hud .hud-glow::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+#hud .hud-panel::before,
+#hud .hud-panel::after {
+  z-index: -1;
+  clip-path: var(--hud-clip);
+}
+
+#hud .hud-panel::before { inset: 0; background: var(--hud-frame); }
+#hud .hud-panel::after { inset: var(--hud-hairline); background: var(--hud-face); }
+
+/* El glow sigue la silueta recortada porque el filtro vive un nivel mas afuera. */
+#hud .hud-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  filter:
+    drop-shadow(0 0 1px rgba(0, 240, 255, 0.33))
+    drop-shadow(0 0 6px rgba(0, 240, 255, 0.14));
+}
+
+#hud .hud-glow::before {
+  inset: 0;
+  background: var(--hud-frame);
+  clip-path: var(--hud-clip);
+}
+
+/* Cortes del original: el panel izquierdo corta arriba a la derecha y abajo a la
+   izquierda, el derecho al reves, y la ranura solo abajo a la derecha. */
+#hud .hud-shape-a {
+  --hud-clip: polygon(
+    0 0,
+    calc(100% - var(--hud-cut)) 0,
+    100% var(--hud-cut),
+    100% 100%,
+    var(--hud-cut) 100%,
+    0 calc(100% - var(--hud-cut))
+  );
+}
+
+#hud .hud-shape-b {
+  --hud-clip: polygon(
+    var(--hud-cut) 0,
+    100% 0,
+    100% calc(100% - var(--hud-cut)),
+    calc(100% - var(--hud-cut)) 100%,
+    0 100%,
+    0 var(--hud-cut)
+  );
+}
+
+#hud .hud-shape-slot {
+  --hud-cut: calc(12 * var(--u));
+  --hud-clip: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--hud-cut)),
+    calc(100% - var(--hud-cut)) 100%,
+    0 100%
+  );
+}
+
+#hud .hud-shape-tray { --hud-clip: none; }
+
+/* El body NO se posiciona: las barras absolutas de las bandejas se anclan al
+   panel, que es el que tiene la geometria del mock. */
+#hud .hud-body { position: static; }
+
+/* --------------------------------------------------------- Tipografia --- */
+
+#hud .hud-label {
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(11 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nd-label);
+  white-space: nowrap;
+}
+
+#hud .hud-value {
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(14 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Bars --- */
+
+#hud .hud-bar {
+  position: relative;
+  width: 100%;
+  height: calc(14 * var(--u));
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--hud-track);
+}
+
+#hud .hud-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  transition: width 90ms linear;
+}
+
+#hud .hud-fill--drift { background: var(--nd-cyan); box-shadow: 0 0 8px rgba(0, 240, 255, 0.5); }
+#hud .hud-fill--swap { background: var(--nd-magenta); box-shadow: 0 0 8px rgba(255, 43, 214, 0.5); }
+#hud .hud-fill--combo { background: var(--nd-gold); box-shadow: 0 0 8px rgba(255, 225, 77, 0.55); }
+#hud .hud-fill--horde { background: var(--nd-magenta); box-shadow: 0 0 8px rgba(255, 43, 214, 0.55); }
+
+/* ------------------------------------------ Escritorio: losa y signos vitales --- */
+
+#hud .hud-panel--status {
+  left: calc(18 * var(--u));
+  top: calc(18 * var(--u));
+  width: calc(330 * var(--u));
+  min-height: calc(92 * var(--u));
+}
+
+#hud .hud-panel--status .hud-body {
+  padding: calc(13 * var(--u)) calc(15 * var(--u)) calc(6 * var(--u));
+}
+
+#hud .hud-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+}
+
+#hud .hud-callsign {
+  font-family: var(--nd-title);
+  font-size: max(11px, calc(13 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--nd-magenta);
+  white-space: nowrap;
+}
+
+#hud .hud-sector {
+  font-family: var(--nd-title);
+  /* 9 px de diseno: el piso de 11 es el que manda, como en el original. */
+  font-size: max(11px, calc(9 * var(--u)));
+  letter-spacing: 0.2em;
+  color: var(--nd-label);
+  white-space: nowrap;
+}
+
+#hud .hud-metrics {
+  display: grid;
+  margin-top: calc(11 * var(--u));
+  row-gap: calc(8 * var(--u));
+}
+
+#hud .hud-metric {
+  /* La piel base fija .hud-metric en 146 px: aca manda el ancho de la fila. */
+  width: 100%;
+  display: grid;
+  grid-template-columns:
+    minmax(calc(56 * var(--u)), max-content)
+    calc(158 * var(--u))
+    minmax(0, 1fr);
+  align-items: center;
+  column-gap: calc(6 * var(--u));
+  height: calc(16 * var(--u));
+}
+
+#hud .hud-metric .hud-bar {
+  width: calc(158 * var(--u));
+  height: calc(14 * var(--u));
+}
+
+#hud .hud-metric--hp .hud-bar { background: #220a2e; }
+#hud .hud-metric--shield .hud-bar { background: #062030; }
+
+#hud .hud-metric .hud-value {
+  grid-column: 3;
+  justify-self: end;
+}
+
+#hud .hud-metric--hp .hud-label { color: #ff5fd8; }
+#hud .hud-metric--shield .hud-label { color: var(--nd-cyan); }
+
+/* ------------------------------------------------ Bloque central: Oleada --- */
+
+#hud .hud-row--counters {
+  position: absolute;
+  left: 50%;
+  top: calc(18 * var(--u));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: calc(240 * var(--u));
+  text-align: center;
+}
+
+#hud .hud-wave {
+  display: flex;
+  align-items: center;
+  gap: calc(11 * var(--u));
+}
+
+#hud .hud-wave-label {
+  font-family: var(--nd-title);
+  font-size: max(11px, calc(10 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--nd-magenta);
+}
+
+#hud .hud-wave-num {
+  font-family: var(--nd-title);
+  font-size: max(11px, calc(26 * var(--u)));
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--nd-gold);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 calc(16 * var(--u)) rgba(255, 225, 77, 0.85);
+}
+
+#hud .hud-pips {
+  display: flex;
+  gap: var(--u);
+  margin-top: calc(13 * var(--u));
+}
+
+#hud .hud-pip {
+  width: calc(18 * var(--u));
+  height: calc(6 * var(--u));
+  background: var(--nd-btn-off, #2a1550);
+  clip-path: polygon(
+    calc(4 * var(--u)) 0,
+    100% 0,
+    calc(100% - 4 * var(--u)) 100%,
+    0 100%
+  );
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+#hud .hud-pip.is-on {
+  background: var(--nd-magenta);
+  box-shadow: 0 0 8px rgba(255, 43, 214, 0.6);
+}
+
+#hud .hud-bar--horde {
+  margin-top: calc(7 * var(--u));
+  width: calc(240 * var(--u));
+  height: calc(4 * var(--u));
+}
+
+#hud #hud-horde {
+  margin-top: calc(4 * var(--u));
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(10 * var(--u)));
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nd-label);
+  text-align: center;
+  white-space: nowrap;
+}
+
+#hud #hud-horde[hidden] { display: none; }
+
+#hud #hud-horde.is-alert { color: var(--nd-amber); }
+
+/* -------------------------------------- Panel derecho: chatarra y Nivel --- */
+
+#hud .hud-panel--level {
+  right: calc(18 * var(--u));
+  top: calc(18 * var(--u));
+  width: calc(250 * var(--u));
+  min-height: calc(82 * var(--u));
+}
+
+#hud .hud-panel--level .hud-body {
+  padding: calc(9 * var(--u)) calc(15 * var(--u)) calc(6 * var(--u));
+}
+
+#hud .hud-coins-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: calc(6 * var(--u));
+  height: calc(18 * var(--u));
+}
+
+#hud .hud-coins-value {
+  font-family: var(--nd-title);
+  font-size: max(11px, calc(18 * var(--u)));
+  font-weight: 700;
+  color: var(--nd-gold);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 calc(10 * var(--u)) rgba(255, 225, 77, 0.7);
+}
+
+#hud .hud-coins-label {
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(11 * var(--u)));
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--nd-label);
+}
+
+#hud .hud-levelrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  margin-top: calc(14 * var(--u));
+  height: calc(12 * var(--u));
+}
+
+#hud .hud-level-value {
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(12 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--nd-cyan);
+}
+
+#hud #hud-xp-text,
+#hud .hud-xp-value {
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(11 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--nd-label);
+  font-variant-numeric: tabular-nums;
+}
+
+#hud .hud-bar--xp {
+  margin-top: calc(7 * var(--u));
+  width: calc(220 * var(--u));
+  height: calc(7 * var(--u));
+}
+
+/* ------------------------------------------------ Bandejas tacticas --- */
+
+#hud .hud-panel--mobility {
+  left: calc(12 * var(--u));
+  top: calc(128 * var(--u));
+  width: calc(220 * var(--u));
+  height: calc(44 * var(--u));
+}
+
+#hud .hud-panel--mobility .hud-body {
+  padding: calc(5 * var(--u)) calc(6 * var(--u)) 0 calc(8 * var(--u));
+}
+
+#hud .hud-panel--build {
+  left: calc(12 * var(--u));
+  top: calc(178 * var(--u));
+  width: calc(220 * var(--u));
+}
+
+#hud .hud-panel--build .hud-body {
+  padding: calc(5 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+}
+
+#hud .hud-panel--state {
+  left: 50%;
+  bottom: calc(74 * var(--u));
+  width: calc(230 * var(--u));
+  height: calc(42 * var(--u));
+  transform: translateX(-50%);
+}
+
+#hud .hud-panel--state .hud-body {
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) 0;
+}
 
 /*
- * Ranura de Arma con icono: el prop entra entre la tecla y el nombre. La captura es
- * cuadrada y el Arma es horizontal, asi que la caja es ancha y `cover` recorta el aire
- * de arriba y abajo: el canon se lee a 44 px sin desperdiciar alto.
+ * Bajo 1190 px la fila de ayudas de teclado se parte en dos renglones (vive al
+ * centro y el navegador le da la mitad del ancho). La bandeja de estado sube
+ * para no quedar debajo de ella: en el mock, a 74 px del borde, chocaban.
  */
-.hud-slot.has-art {
-  grid-template-columns: auto auto 1fr;
-  gap: 3px 6px;
+@media (max-width: 1190px) {
+  #hud .hud-panel--state { bottom: max(calc(74 * var(--u)), 100px); }
 }
 
-.hud-slot-art {
-  width: 44px;
-  height: 22px;
+#hud .hud-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4 * var(--u));
+}
+
+#hud .hud-tray-label {
+  font-family: var(--nd-mono);
+  font-size: max(11px, calc(11 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--nd-label);
+  white-space: nowrap;
+}
+
+#hud .hud-drift.is-ready { color: var(--nd-cyan); }
+#hud .hud-swap.is-ready { color: var(--nd-magenta); }
+
+#hud .hud-tray-bars {
+  position: absolute;
+  left: calc(8 * var(--u));
+  right: calc(6 * var(--u));
+  bottom: calc(5 * var(--u));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: calc(4 * var(--u));
+}
+
+#hud .hud-tray-bars .hud-bar { height: calc(4 * var(--u)); }
+
+/* Bandeja de build: las Mejoras activas como fichas con barra que se agota. */
+#hud .hud-build-title {
+  font-family: var(--nd-mono);
+  font-size: max(11px, calc(11 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--nd-ink);
+  white-space: nowrap;
+}
+
+#hud #hud-buffs {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  margin-top: calc(5 * var(--u));
+}
+
+#hud .hud-buff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(2 * var(--u));
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  background: rgba(22, 10, 48, 0.72);
+  border: 1px solid rgba(60, 31, 122, 0.9);
+}
+
+#hud .hud-buff[hidden] { display: none; }
+
+#hud .hud-buff-name {
+  overflow: hidden;
+  font-family: var(--nd-mono);
+  font-size: max(11px, calc(10 * var(--u)));
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nd-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#hud .hud-buff-bar {
+  height: calc(3 * var(--u));
+  overflow: hidden;
+  background: var(--hud-track);
+}
+
+#hud .hud-buff-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--nd-cyan);
+  box-shadow: 0 0 6px rgba(0, 240, 255, 0.5);
+  transition: width 120ms linear;
+}
+
+#hud .hud-buff.is-expiring .hud-buff-name { color: var(--nd-magenta); }
+#hud .hud-buff.is-expiring .hud-buff-fill {
+  background: var(--nd-magenta);
+  box-shadow: 0 0 6px rgba(255, 43, 214, 0.6);
+}
+
+/* Bandeja de estado: la Racha y sus bajas. */
+#hud #hud-combo {
+  font-family: var(--nd-mono);
+  font-size: max(11px, calc(11 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--nd-dim);
+  white-space: nowrap;
+}
+
+#hud #hud-combo.is-hot { color: var(--nd-gold); }
+
+#hud .hud-kills-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: calc(4 * var(--u));
+}
+
+#hud #hud-kills {
+  font-family: var(--nd-mono);
+  font-size: max(11px, calc(11 * var(--u)));
+  font-weight: 700;
+  color: var(--nd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+#hud .hud-bar--combo {
+  position: absolute;
+  left: calc(8 * var(--u));
+  right: calc(8 * var(--u));
+  bottom: calc(5 * var(--u));
+  width: auto;
+  height: calc(4 * var(--u));
+}
+
+/* ------------------------------------------------ Ranuras de Arma --- */
+
+/* La caja es la de las dos ranuras (152 + 10 de aire + 152), no la ventana: el
+   gate mide #hud-slots y una capa de pantalla completa le inventaria un area. */
+#hud-slots {
+  position: absolute;
+  left: calc(18 * var(--u));
+  bottom: calc(20 * var(--u));
+  width: calc(314 * var(--u));
+  height: calc(72 * var(--u));
+  pointer-events: none;
+}
+
+#hud .hud-slot {
+  left: 0;
+  bottom: 0;
+  width: calc(152 * var(--u));
+  height: calc(72 * var(--u));
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* El unico blanco del HUD que come clics: el resto del passthrough sigue. */
+  pointer-events: auto;
+}
+
+#hud .hud-slot--second { left: calc(162 * var(--u)); }
+
+#hud .hud-slot-key {
+  position: absolute;
+  left: calc(12 * var(--u));
+  top: calc(8 * var(--u));
+  display: flex;
+  gap: calc(4 * var(--u));
+  font-family: var(--nd-title);
+  font-size: max(11px, calc(9 * var(--u)));
+  letter-spacing: 0.08em;
+  color: var(--nd-dim);
+  white-space: nowrap;
+}
+
+#hud .hud-slot-state { color: var(--nd-dim); }
+
+#hud .hud-slot-name {
+  position: absolute;
+  left: calc(12 * var(--u));
+  top: calc(26 * var(--u));
+  max-width: calc(100% - 24 * var(--u));
+  overflow: hidden;
+  font-family: var(--nd-font);
+  font-size: max(11px, calc(16 * var(--u)));
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nd-cyan);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#hud .hud-slot-art {
+  position: absolute;
+  right: calc(10 * var(--u));
+  top: calc(4 * var(--u));
+  width: calc(44 * var(--u));
+  height: calc(22 * var(--u));
   object-fit: cover;
-  /* El PNG trae el halo del color del Arma: aca solo se suaviza contra el borde. */
-  opacity: 0.95;
-  filter: drop-shadow(0 0 6px rgba(57, 230, 255, 0.22));
+  opacity: 0.9;
+  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.22));
 }
 
-.hud-slot.active .hud-slot-art { opacity: 1; }
+#hud .hud-slot-art[hidden] { display: none; }
 
-/* Sin captura el icono no reserva lugar: el slot vuelve a ser el texto de siempre. */
-.hud-slot-art[hidden] { display: none; }
+#hud .hud-slot.has-art .hud-slot-state { display: none; }
+
+#hud .hud-slot-cd {
+  position: absolute;
+  left: calc(12 * var(--u));
+  right: calc(12 * var(--u));
+  bottom: calc(5 * var(--u));
+  height: max(2px, calc(3 * var(--u)));
+  overflow: hidden;
+  background: var(--hud-track);
+}
+
+#hud .cooldown {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--nd-magenta);
+  box-shadow: none;
+  transition: width 80ms linear;
+}
+
+#hud .hud-slot.active .hud-slot-key,
+#hud .hud-slot.active .hud-slot-state { color: var(--nd-cyan); }
+#hud .hud-slot.active .hud-slot-name { color: var(--nd-ink); }
+#hud .hud-slot.active .cooldown { background: var(--nd-cyan); }
+#hud .hud-slot.empty { opacity: 0.6; }
+#hud .hud-slot.empty .hud-slot-name { color: var(--nd-dim); }
+
+/* ------------------------------------------------------ Audio --- */
+
+#hud .hud-audio {
+  position: absolute;
+  right: calc(18 * var(--u));
+  bottom: calc(20 * var(--u));
+  min-width: 0;
+  width: calc(148 * var(--u));
+  height: max(44px, calc(30 * var(--u)));
+  padding: 0 calc(10 * var(--u));
+  font-family: var(--nd-title);
+  font-size: max(11px, calc(11 * var(--u)));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nd-dim);
+  background: var(--hud-face);
+  border: 1px solid var(--hud-frame);
+  border-radius: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color var(--nd-fast) ease, border-color var(--nd-fast) ease;
+}
+
+#hud .hud-audio.is-muted {
+  color: var(--nd-magenta);
+  border-color: rgba(255, 43, 214, 0.5);
+}
+
+/* ============================================== Armado compacto (ADR 0024) === */
+
+/*
+ * La columna fina de arriba a la izquierda: vida y escudo, contadores, nivel,
+ * Horda, Racha y Mejoras. Las ranuras quedan arriba a la derecha como iconos.
+ * Abajo no hay HUD: esas esquinas son de los pulgares.
+ */
+#hud[data-variant="compact"] { --u: 0.8px; }
+
+#hud[data-variant="compact"] .hud-corner--tl {
+  inset: auto;
+  left: 6px;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  /* La piel base suma su propio padding: aca el margen es el de la izquierda. */
+  padding: 0;
+  max-width: 62vw;
+}
+
+#hud[data-variant="compact"] .hud-corner--tr {
+  inset: auto;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0;
+}
+
+#hud[data-variant="compact"] .hud-panel {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  transform: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+#hud[data-variant="compact"] .hud-panel--status,
+#hud[data-variant="compact"] .hud-panel--level,
+#hud[data-variant="compact"] .hud-panel--build {
+  width: 100%;
+}
+
+/* La columna es de 232 px de contenido: con menos, la barra de vida se queda en
+   un muñon de 40 px y los contadores no entran en una fila. */
+#hud[data-variant="compact"] .hud-panel--status { min-width: 232px; }
+
+#hud[data-variant="compact"] .hud-panel--status .hud-body,
+#hud[data-variant="compact"] .hud-panel--level .hud-body,
+#hud[data-variant="compact"] .hud-panel--build .hud-body {
+  padding: 3px 6px 4px;
+}
+
+/*
+ * La piel base del armado compacto fija 7 y 8 px para las etiquetas: esta capa
+ * no baja de 11 px efectivos, asi que se reponen los tamanos con la misma
+ * especificidad (id + atributo + clase) y por orden de archivo.
+ */
+#hud[data-variant="compact"] .hud-label,
+#hud[data-variant="compact"] .hud-value,
+#hud[data-variant="compact"] .hud-buff-name,
+#hud[data-variant="compact"] #hud-xp-text,
+#hud[data-variant="compact"] .hud-xp-value,
+#hud[data-variant="compact"] #hud-horde,
+#hud[data-variant="compact"] #hud-combo,
+#hud[data-variant="compact"] .hud-tray-label,
+#hud[data-variant="compact"] .hud-build-title,
+#hud[data-variant="compact"] .hud-audio {
+  font-size: 11px;
+}
+
+#hud[data-variant="compact"] .hud-head { gap: 4px; }
+
+#hud[data-variant="compact"] .hud-metrics {
+  margin-top: 3px;
+  row-gap: 2px;
+}
+
+#hud[data-variant="compact"] .hud-metric {
+  width: 100%;
+  grid-template-columns: max-content minmax(40px, 1fr) max-content;
+  column-gap: 6px;
+  height: auto;
+  min-height: 15px;
+}
+
+#hud[data-variant="compact"] .hud-metric .hud-bar {
+  width: 100%;
+  height: max(7px, calc(14 * var(--u)));
+}
+
+/* Contadores en fila: dos barras cortas ocupan menos alto que dos bloques. */
+#hud[data-variant="compact"] .hud-row--counters {
+  position: static;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: 100%;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 3px;
+  text-align: left;
+}
+
+/* Etiqueta arriba y numero abajo: en una columna de telefono no entran los tres
+   contadores en una sola fila con el piso de 11 px. */
+#hud[data-variant="compact"] .hud-panel--counter {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+  padding: 2px 6px;
+}
+
+#hud[data-variant="compact"] .hud-panel--counter .hud-label,
+#hud[data-variant="compact"] .hud-panel--counter .hud-value {
+  grid-column: auto;
+  white-space: nowrap;
+}
+
+
+#hud[data-variant="compact"] .hud-levelrow {
+  margin-top: 3px;
+  height: auto;
+}
+
+#hud[data-variant="compact"] .hud-bar--xp {
+  margin-top: 3px;
+  width: 100%;
+  height: max(5px, calc(7 * var(--u)));
+}
+
+#hud[data-variant="compact"] .hud-horde-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+
+#hud[data-variant="compact"] .hud-bar--horde {
+  margin-top: 0;
+  width: 100%;
+  height: max(3px, calc(4 * var(--u)));
+}
+
+#hud[data-variant="compact"] #hud-horde {
+  margin-top: 0;
+  text-align: left;
+}
+
+#hud[data-variant="compact"] #hud-buffs {
+  flex-direction: column;
+  margin-top: 3px;
+  gap: 2px;
+}
+
+#hud[data-variant="compact"] .hud-buff {
+  grid-template-columns: minmax(0, 1fr) 54px;
+  align-items: center;
+  padding: 2px 5px;
+}
+
+/* Ranuras: dos iconos de lectura. El cambio de Arma vive en el pulgar derecho. */
+#hud[data-variant="compact"] #hud-slots {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  pointer-events: none;
+}
+
+#hud[data-variant="compact"] .hud-slot {
+  position: relative;
+  inset: auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 0;
+  cursor: default;
+}
+
+/* Sin dedo (ventana angosta con mouse) siguen siendo botones: se pueden tocar. */
+#hud[data-variant="compact"][data-touch="false"] .hud-slot { cursor: pointer; }
+#hud[data-variant="compact"][data-touch="true"] .hud-slot { pointer-events: none; }
+
+#hud[data-variant="compact"] .hud-slot-key,
+#hud[data-variant="compact"] .hud-slot-name { display: none; }
+
+#hud[data-variant="compact"] .hud-slot-art {
+  position: static;
+  width: 30px;
+  height: 30px;
+}
+
+#hud[data-variant="compact"] .hud-slot-cd {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 2px;
+}
+
+/* El audio, cuando existe en compacto, cuelga debajo de las ranuras. */
+#hud[data-variant="compact"] .hud-audio {
+  position: relative;
+  inset: auto;
+  width: 110px;
+  padding: 0 4px;
+  height: 44px;
+  white-space: nowrap;
+}
+
+/* La columna ocupa como mucho el 62% del ancho: el resto es campo y botones. */
+#hud[data-variant="compact"] .hud-corner--tl { max-width: 62vw; }
+
+/* Debajo de 480 px el encabezado no entra con SECTOR: se cae la mitad decorativa. */
+@media (max-width: 479px) {
+  #hud[data-variant="compact"] .hud-sector { display: none; }
+}
+
+/* ============================================== Fin del HUD — Level-up === */
 
 /* Evolucion de Arma en el Level-up. La Mejora Permanente no lleva icono. */
 .levelup-card.has-art { grid-template-columns: 30px auto 1fr; }
@@ -45,7 +958,6 @@
 
 /* Movil: el mismo recorte, mas chico, para que la ranura no crezca de mas. */
 @media (max-width: 720px) {
-  .hud-slot-art { width: 34px; height: 17px; }
   .levelup-card.has-art { grid-template-columns: 26px auto 1fr; }
   .levelup-art { width: 58px; height: 34px; }
 }

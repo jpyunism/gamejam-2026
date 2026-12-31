@@ -1,4 +1,5 @@
 import "./ui.css";
+import "./modals.css";
 import type { MetaProgress } from "../store/MetaProgress";
 import {
   META_CHANGED_EVENT,
@@ -17,6 +18,8 @@ export interface RunSummary {
   wave: number;
   level: number;
   kills: number;
+  /** Segundos jugados: la primera celda del original. */
+  timeSec: number;
   runCoins: number;
   totalCoins: number;
 }
@@ -31,23 +34,40 @@ export interface GameOverActions {
 /** Prioridad de la capa: tapa la pausa y el menu, queda debajo de la tienda. */
 const LAYER_PRIORITY = 30;
 
-/** Fila de una cifra del resumen. */
-function stat(id: string, label: string): [HTMLElement, HTMLElement] {
-  const value = withId("strong", id, "gameover-value");
-  const row = stack("gameover-stat", el("span", "gameover-label", label), value);
-  return [row, value];
+/** mm:ss, como el reloj del original. */
+function mmss(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = String(Math.floor(safe / 60)).padStart(2, "0");
+  const seconds = String(safe % 60).padStart(2, "0");
+  return minutes + ":" + seconds;
+}
+
+/** Una celda del panel de stats: valor grande arriba, etiqueta mono abajo. */
+function cell(
+  modifier: string,
+  valueId: string,
+  label: string,
+): [HTMLElement, HTMLElement] {
+  const value = withId("strong", valueId, "gameover-value");
+  const node = stack(
+    "gameover-stat " + modifier,
+    el("span", "gameover-label", label),
+    value,
+  );
+  return [node, value];
 }
 
 /**
- * Pantalla de fin de Run: las cifras de la partida, las monedas que quedan
- * guardadas, los records de la cuenta y las tres salidas. La escritura del
- * record es de Game.endRun: aca solo se lee, o el Game Over se auto-premiaria
- * una marca que todavia no cerro. Las teclas R (reiniciar), S (tienda) y M
+ * Pantalla de fin de Run con la composicion del original: «SEÑAL PERDIDA», subtitulo
+ * mono, panel de cinco celdas (tiempo, oleada, nivel, abatidos, chatarra), record y tres
+ * salidas. La escritura del record es de Game.endRun: aca solo se lee, o el Game Over se
+ * auto-premiaria una marca que todavia no cerro. Las teclas R (reiniciar), S (tienda) y M
  * (menu) se escuchan en captura para que el Input del juego no las repita.
  */
 export class GameOverOverlay {
   private readonly root: HTMLElement;
   private readonly meta: MetaProgress;
+  private readonly time: HTMLElement;
   private readonly wave: HTMLElement;
   private readonly level: HTMLElement;
   private readonly kills: HTMLElement;
@@ -62,56 +82,54 @@ export class GameOverOverlay {
     this.meta = meta;
     const root = withId("div", "gameover", "overlay overlay--gameover");
     root.hidden = true;
+    root.tabIndex = -1;
 
-    const [waveRow, wave] = stat("gameover-wave", "Oleada");
-    const [levelRow, level] = stat("gameover-level", "Nivel");
-    const [killsRow, kills] = stat("gameover-kills", "Bajas");
-    const stats = stack("gameover-stats", waveRow, levelRow, killsRow);
-
-    const coins = withId("strong", "gameover-coins", "gameover-value");
-    const total = withId("strong", "gameover-total", "gameover-value");
-    const bank = stack(
-      "gameover-bank",
-      stack("gameover-stat", el("span", "gameover-label", "Monedas del run"), coins),
-      stack("gameover-stat gameover-stat--total", el("span", "gameover-label", "Total"), total),
+    const title = el("h2", "gameover-title", "SEÑAL PERDIDA");
+    const subtitle = el(
+      "p",
+      "gameover-subtitle",
+      "FIN DE LA CORRIDA · SECTOR 09",
     );
 
-    const [bestWaveRow, bestWave] = stat("gameover-best-wave", "Mejor oleada");
-    const [bestTimeRow, bestTime] = stat("gameover-best-time", "Mejor tiempo");
-    const records = stack(
-      "gameover-records",
-      el("span", "gameover-label", "Record"),
-      stack("gameover-records-row", bestWaveRow, bestTimeRow),
-    );
+    // Cinco celdas, en el orden del original.
+    const [timeCell, time] = cell("gameover-stat--time", "gameover-time", "Tiempo");
+    const [waveCell, wave] = cell("gameover-stat--wave", "gameover-wave", "Oleada");
+    const [levelCell, level] = cell("gameover-stat--level", "gameover-level", "Nivel");
+    const [killsCell, kills] = cell("gameover-stat--kills", "gameover-kills", "Abatidos");
+    const [coinsCell, coins] = cell("gameover-stat--coins", "gameover-coins", "Chatarra");
+    const stats = stack("gameover-stats", timeCell, waveCell, levelCell, killsCell, coinsCell);
+
+    const bestWave = withId("strong", "gameover-best-wave");
+    const bestTime = withId("strong", "gameover-best-time");
+    const record = el("p", "gameover-record");
+    record.append("RÉCORD PERSONAL: OLEADA ", bestWave, " · ", bestTime);
+
+    // Lo que queda guardado en la cuenta: el original no lo mezcla con la chatarra del Run.
+    const total = withId("strong", "gameover-total");
+    const vault = el("p", "gameover-vault");
+    vault.append("BÓVEDA ◆ ", total);
 
     const restart = withId("button", "restart", "nd-button nd-button--primary");
     restart.type = "button";
-    restart.textContent = "R · Reiniciar";
+    restart.textContent = "REINTENTAR [R]";
     restart.addEventListener("click", () => this.actions?.restart());
     const shop = withId("button", "gameover-shop", "nd-button");
     shop.type = "button";
-    shop.textContent = "S · Tienda";
+    shop.textContent = "MEJORAS [S]";
     shop.addEventListener("click", () => this.actions?.shop());
     const menu = withId("button", "gameover-menu", "nd-button nd-button--ghost");
     menu.type = "button";
-    menu.textContent = "M · Menu";
+    menu.textContent = "MENÚ [M]";
     menu.addEventListener("click", () => this.actions?.menu());
 
-    const panel = stack(
-      "overlay-panel gameover-panel",
-      el("p", "overlay-kicker", "Run terminado"),
-      el("h2", "overlay-title", "Game Over"),
-      stats,
-      bank,
-      records,
-      stack("gameover-actions", restart, shop, menu),
-      el("p", "overlay-hint", "R reinicia · S abre la tienda · M vuelve al menu"),
-    );
-    root.append(panel);
+    const actions = stack("gameover-actions", restart, shop, menu);
+    const inner = stack("gameover-inner", title, subtitle, stats, record, vault, actions);
+    root.append(inner);
     mount(root);
     registerScreenLayer("gameover", "gameover", LAYER_PRIORITY);
 
     this.root = root;
+    this.time = time;
     this.wave = wave;
     this.level = level;
     this.kills = kills;
@@ -128,10 +146,11 @@ export class GameOverOverlay {
 
   show(summary: RunSummary, actions: GameOverActions): void {
     this.actions = actions;
-    setText(this.wave, String(summary.wave));
-    setText(this.level, String(summary.level));
+    setText(this.time, mmss(summary.timeSec));
+    setText(this.wave, String(summary.wave).padStart(2, "0"));
+    setText(this.level, String(summary.level).padStart(2, "0"));
     setText(this.kills, String(summary.kills));
-    setText(this.coins, "+" + summary.runCoins);
+    setText(this.coins, String(summary.runCoins));
     setText(this.total, String(summary.totalCoins));
     this.syncRecords();
     this.root.hidden = false;
@@ -156,8 +175,8 @@ export class GameOverOverlay {
 
   /** Los records son de la cuenta: se leen, nunca se escriben desde aca. */
   private syncRecords(): void {
-    setText(this.bestWave, String(this.meta.bestWave));
-    setText(this.bestTime, this.meta.bestTimeSec + " s");
+    setText(this.bestWave, String(this.meta.bestWave).padStart(2, "0"));
+    setText(this.bestTime, mmss(this.meta.bestTimeSec));
   }
 
   private handleKey(event: KeyboardEvent): boolean {

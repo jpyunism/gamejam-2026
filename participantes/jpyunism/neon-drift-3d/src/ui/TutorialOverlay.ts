@@ -35,12 +35,14 @@ const STYLE_ID = "nd-tutorial-style";
 const STYLE = `
 #tutorial {
   position: fixed;
-  top: calc(14px + env(safe-area-inset-top));
-  left: 50%;
+  /* Se cuelga de la columna izquierda, debajo de las bandejas del HUD: al centro
+     tapaba el bloque de Oleada, que es el dato que el jugador mira mientras juega. */
+  top: calc(220px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
   z-index: 14;
   display: grid;
   gap: 8px;
-  width: min(306px, calc(100% - 24px));
+  width: min(300px, calc(100% - 24px));
   box-sizing: border-box;
   padding: 10px 32px 11px 12px;
   font-family: var(--nd-font, "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace);
@@ -50,12 +52,11 @@ const STYLE = `
   color: var(--nd-ink, #e8fbff);
   background: rgba(9, 11, 18, 0.82);
   border: 1px solid var(--nd-line, rgba(57, 230, 255, 0.26));
-  border-radius: 6px;
+  border-radius: 0;
   box-shadow:
     0 0 0 1px rgba(255, 62, 200, 0.06),
     0 18px 48px rgba(0, 0, 0, 0.55),
     inset 0 0 26px rgba(57, 230, 255, 0.05);
-  transform: translateX(-50%);
   pointer-events: none;
   -webkit-font-smoothing: antialiased;
   animation: nd-tutorial-in 220ms ease-out;
@@ -67,7 +68,7 @@ const STYLE = `
 
 #tutorial .nd-tutorial-kicker {
   margin: 0;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: var(--nd-magenta, #ff3ec8);
@@ -153,14 +154,14 @@ const STYLE = `
 }
 
 @keyframes nd-tutorial-in {
-  from { opacity: 0; transform: translate(-50%, -6px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 720px) {
   #tutorial {
     padding: 9px 30px 10px 10px;
-    font-size: 10.5px;
+    font-size: 11px;
   }
 }
 
